@@ -62,3 +62,11 @@ Copiar el proyecto; editar `src/config.ts` (título, nombre corto, themeColor, e
 
 ## Definition of done
 Typecheck y build limpios; tests verdes (incluida UI jsdom con safe-area inferior por pantalla); probado en Chromium headless 390x844 (flujo, recarga, offline); capturas revisadas; notas añadidas a este fichero; `.cacharrin/project.json` correcto.
+
+## Notas de entorno (tarea #400)
+- El entorno del agente tiene `NODE_ENV=production`, que hace que `npm ci`/`npm i` OMITAN las devDependencies. Instalar con `npm ci --include=dev` (o `NODE_ENV=development npm ci`).
+- Versiones: Vite 8, TypeScript 7, Vitest 5, vite-plugin-pwa 2, Preact 11, Playwright 1.65 (usa chromium ya instalado en `~/.cache/ms-playwright`).
+- Config de Vitest dentro de `vite.config.ts` (importa `defineConfig` de `vitest/config`); setup en `tests/setup.ts` (jest-dom + `fake-indexeddb/auto`); tests unitarios en `tests/*.test.ts(x)`, E2E en `tests/e2e/*.spec.ts` (excluidos de Vitest).
+- `npm run test:e2e` construye y sirve con `vite preview` (4173); emula iPhone 13 en Chromium; capturas en `test-results/`.
+- `vite.config.ts` importa `./src/config.ts` (con extensión) para generar el manifest desde la config.
+- Los iconos actuales en `public/icons/` son marcadores de posición lisos (se sustituyen en la tarea de iconos; Pillow instalado en el venv).
