@@ -90,3 +90,11 @@ Typecheck y build limpios; tests verdes (incluida UI jsdom con safe-area inferio
 ## Chistes (tarea #404)
 - `tools/jokes_data.txt` (`emoji|texto`, 345 chistes; base de Juana + guiños de celador/hospital) -> `~/work/venv/bin/python -I tools/generate_jokes.py [--check]` -> `public/jokes.json` `[{id,text,emoji,colors:[a,b]}]` (ids desde `ID_BASE`=2001; valida ≥300, 10–150 caracteres, sin duplicados).
 - `src/domain/jokes.ts` (puro): `advanceJokeStreak(streak, correct)` (cada 5 aciertos → `jokeDue`, y se reinicia; fallo reinicia), `pickJoke(jokes, shownIds, random)` (sin repetir, ignora ids obsoletos, reinicia el registro sólo al agotarse), `parseJokes`, `JokeRepository` (envoltorio con estado; la persistencia en `AppState.jokesShown`/`streaks.jokeStreak` la hace la capa UI/datos). Tests: `tests/jokes.test.ts`.
+
+## Pantalla de estudio (tarea #405)
+- `src/domain/shuffle.ts`: `optionOrderFor(options, shuffle, random)` (posición mostrada -> índice original); las opciones «Todas/Ninguna/Ambas…» van al final y no se mezcla si una opción referencia otra por letra («Las respuestas A y B…»).
+- `src/study/session.ts`: `StudySession` (no UI) une scheduler + persistencia: `question`, `displayedOptions`, `correctPosition`, `answer(pos)` -> `{correct, jokeDue, cycleCompleted}`, `next()`; guarda con `repo.saveAnswer/saveCurrent` y actualiza rachas (actual/mejor/chiste). Restaura la pregunta en curso con su respuesta.
+- `src/ui/App.tsx` (carga store+preguntas; props `repo`/`questions` inyectables para tests) y `src/ui/StudyScreen.tsx` (cabecera con logo + «Ciclo N», enunciado, opciones, feedback, aviso de ciclo completado, barra inferior con Siguiente). `onJokeDue` queda sin conectar: el diálogo es la tarea #406.
+- Truco: 3 toques al logo (`TripleTapDetector`) añade la clase `.hint` (borde discontinuo) a la correcta; el logo no cambia (div sin role/tabindex).
+- Safe-area: variables `--sat/--sab/--sal/--sar` (`env(safe-area-inset-*)`) en `:root`; layout `100dvh` header / contenido con scroll / barra inferior (hermana, no solapa). Los tests sobrescriben `--sab`.
+- Tests: `tests/study.test.tsx`, `tests/shuffle.test.ts`, E2E `tests/e2e/smoke.spec.ts` (capturas en `test-results/study-*.png`). El Chromium headless no tiene fuente emoji (el logo sale como cuadrado en capturas; en iPhone sí se ve).
