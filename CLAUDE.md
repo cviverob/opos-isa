@@ -1,0 +1,64 @@
+# Opos Isa
+
+## Visión
+PWA instalable en iPhone (Safari > Compartir > Añadir a pantalla de inicio) para estudiar las oposiciones de **Celador/a (SCS Canarias, estabilización 2022)** con 300 preguntas tipo test (A-D, una correcta). Es el equivalente web de la app Android **Opos Juana** (`../opos-juana/`, ver su CLAUDE.md y `app/src/main/java/com/opos/juana/domain/*.kt`): mismo diseño funcional y mismo algoritmo SRS, portado a TypeScript. Usuario único, sin backend, sin cuentas, 100 % offline tras la primera carga. UI en español. Plantilla reutilizable para otras oposiciones.
+
+Fuente: `/var/lib/cacharrin-claude/inputs/opos-isa/preguntas.pdf` (75 págs; certificado + anexo «Listado de preguntas definitivo», preguntas 1..300 con opciones `A)`–`D)` y `Respuesta Correcta: X`; 7 de reserva ya incluidas en 1..300; cabeceras/pies repetidos que ignorar; enunciados que cruzan página).
+
+## Requisitos funcionales
+1. `public/questions.json` `[{id,text,options[4],correctIndex}]` extraído del PDF con `tools/extract_questions.py` y validado con `tools/validate_questions.py` (300, 4 opciones, 1 correcta, ids únicos, sin cabeceras/pies colados).
+2. Selección de pregunta: (a) falladas con revisión vencida (por tiempo o por nº de preguntas; pasos 1/5/30/180 min o 3/8/20/50 preguntas; fallar reinicia el paso), (b) nunca vistas, (c) menos dominadas; nunca repetir la inmediata. `Clock` y `Random` inyectables.
+3. Historial por pregunta: vistas, aciertos, fallos, última vez, racha, paso de revisión.
+4. Ciclos con contador visible.
+5. Ajuste «mezclar opciones» (persistente); opciones tipo «Todas/Ninguna/Ambas…» siempre al final; no mezclar preguntas cuyas opciones referencian otras por letra (como Juana).
+6. Persistencia total (IndexedDB, fallback localStorage; pedir `navigator.storage.persist()` si existe): progreso, ciclo, vistas, pregunta en curso con su respuesta ya dada, rachas actual/mejor, chistes mostrados, ajustes.
+7. Cada 5 aciertos seguidos: diálogo con chiste + emoji/ilustración grande. ≥300 chistes en español, sin repetir, registro persistente, reinicio sólo al agotarse; la racha de chiste se reinicia tras mostrarlo o al fallar. Chistes originales, apropiados, con guiños al mundo celador/hospital.
+8. Truco oculto: 3 toques al logo en ≤1,5 s resaltan la respuesta correcta, sin ningún feedback visible de que existe.
+9. Estadísticas: vistas, dominadas, pendientes, racha actual/mejor, % aciertos, ciclo.
+10. Ajustes: tema sistema/claro/oscuro, mezclar opciones, reiniciar progreso con confirmación.
+11. Feedback inmediato al responder y botón Siguiente.
+12. Nombre «Opos Isa», UI en español, icono propio (PNG 180/192/512, maskable, apple-touch-icon) y splash coherente.
+13. PWA: manifest (standalone, theme-color, lang es), service worker con precache total, meta tags iOS (`apple-mobile-web-app-capable`, `status-bar-style`, `apple-touch-icon`, `viewport-fit=cover`), safe-area (`env(safe-area-inset-*)`) arriba y abajo, tap targets ≥44 px, inputs ≥16 px, sin zoom accidental, sin hover como requisito, sin APIs no soportadas en Safari iOS.
+14. `base` configurable (`VITE_BASE`, por defecto `./`) para GitHub Pages bajo `/<repo>/`; rutas relativas.
+15. `.github/workflows/deploy.yml` (build + deploy-pages) listo pero NO ejecutado; README breve en español (despliegue en Pages + instalación en iPhone).
+16. Todo lo específico de la oposición en `src/config.ts` (título, nombre corto, color de tema, emoji del logo, rutas del banco de preguntas/chistes, textos).
+
+## Stack
+Node 24 / npm. Vite + TypeScript estricto + Preact (+ `@preact/preset-vite`), `vite-plugin-pwa` (Workbox generateSW, precache de todo), Vitest + jsdom + `@testing-library/preact` + `fake-indexeddb`, Playwright (Chromium; WebKit si disponible) para E2E. Dominio puro en TS sin DOM.
+
+## Estructura
+```
+src/config.ts            # única config de la oposición
+src/domain/              # SRS, selección, rachas, chistes, mezcla, triple-tap (puro, Clock/Random inyectables)
+src/data/                # persistencia (IndexedDB+fallback), repositorios
+src/ui/                  # pantallas Preact (Estudio, Estadísticas, Ajustes), componentes, estilos
+public/{questions.json,jokes.json,icons/}
+tools/                   # extract_questions.py, validate_questions.py, generate_jokes.py, jokes_data.txt, make_icons.py
+tests/                   # unit (Vitest) ; e2e/ (Playwright)
+.github/workflows/deploy.yml
+```
+
+## Toolchains (espacio de usuario, sin sudo)
+- Node 24 ya instalado. `npm ci`.
+- Python: `~/work/venv/bin/python -I` (pymupdf). Copia del PDF en `~/work/opos-pdf-isa/preguntas.pdf`.
+- Playwright: navegadores en `~/.cache/ms-playwright` (chromium-1254/1255). Si falta: `npx playwright install chromium` (o webkit, sin sudo).
+- Iconos: generar con Python (Pillow en el venv, o `pip install` en el venv) o con Playwright/Chromium renderizando SVG.
+
+## Comandos
+```
+npm run dev            # servidor de desarrollo
+npm run build          # tsc + vite build -> dist/
+npm run preview        # sirve dist/ (puerto 4173)
+npm test               # vitest run
+npm run test:e2e       # playwright (build + preview)
+npm run typecheck
+```
+
+## Convenciones
+Código en inglés, UI en español. Inmutabilidad en el dominio; el dominio no toca DOM ni almacenamiento. Colores sólo vía variables CSS de tema (claro/oscuro). Toda pantalla respeta safe-area arriba y abajo y `viewport-fit=cover`. `100dvh`, nunca `100vh` puro. Sin commits ni push; sin desplegar.
+
+## Cómo crear otra oposición
+Copiar el proyecto; editar `src/config.ts` (título, nombre corto, themeColor, emoji logo, ids de storage únicos); sustituir el PDF y adaptar `tools/extract_questions.py` si cambia el formato; regenerar `questions.json` y `jokes.json`; regenerar iconos (`tools/make_icons.py` usa emoji/color de config); ajustar `VITE_BASE` y el nombre del repo en README. (Completar con detalles reales al terminar la tarea de plantilla.)
+
+## Definition of done
+Typecheck y build limpios; tests verdes (incluida UI jsdom con safe-area inferior por pantalla); probado en Chromium headless 390x844 (flujo, recarga, offline); capturas revisadas; notas añadidas a este fichero; `.cacharrin/project.json` correcto.
