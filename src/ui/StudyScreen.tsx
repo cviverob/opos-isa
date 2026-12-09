@@ -1,4 +1,4 @@
-import { useMemo, useRef, useState } from 'preact/hooks';
+import { useEffect, useMemo, useRef, useState } from 'preact/hooks';
 import { TripleTapDetector } from '../domain';
 import { config } from '../config';
 import { JokeDialog } from './JokeDialog';
@@ -19,6 +19,10 @@ export function StudyScreen({ session }: Props) {
   const lastQuestion = useRef<number | null>(null);
 
   const q = session.question;
+  const content = useRef<HTMLElement>(null);
+  useEffect(() => {
+    content.current?.scrollTo?.(0, 0); // new question: start at the top
+  }, [q?.id]);
   if (q && lastQuestion.current !== q.id) {
     lastQuestion.current = q.id;
     if (hint) setHint(false);
@@ -67,7 +71,7 @@ export function StudyScreen({ session }: Props) {
         <div class="cycle-badge" data-testid="cycle">Ciclo {nextCycle}</div>
       </header>
 
-      <main class="study-content" data-testid="content">
+      <main class="study-content" data-testid="content" ref={content}>
         {q ? (
           <>
             <p class="question-meta">Pregunta {q.id} de {session.questions.length}</p>
@@ -86,6 +90,7 @@ export function StudyScreen({ session }: Props) {
                       class={cls}
                       data-testid={`option-${pos}`}
                       disabled={answered !== null}
+                      aria-label={`${LETTERS[pos]}. ${text}`}
                       aria-pressed={answered === pos}
                       onClick={() => choose(pos)}
                     >

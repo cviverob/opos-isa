@@ -51,6 +51,11 @@ export class StateRepository {
 
   constructor(private readonly store: KeyValueStore) {}
 
+  /** Which backend is in use ('memory' means progress will not survive closing the app). */
+  get storageKind(): KeyValueStore['kind'] {
+    return this.store.kind;
+  }
+
   /** Loads everything (running migrations first). Never throws; falls back to defaults. */
   async load(): Promise<AppState> {
     await this.migrate();

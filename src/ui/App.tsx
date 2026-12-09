@@ -17,10 +17,23 @@ export interface AppDeps {
   jokes?: readonly Joke[];
 }
 
+export function parseQuestions(data: unknown): Question[] {
+  if (!Array.isArray(data) || data.length === 0) throw new Error('empty question bank');
+  for (const q of data as Partial<Question>[]) {
+    if (
+      !q || typeof q.id !== 'number' || typeof q.text !== 'string' || !Array.isArray(q.options) ||
+      q.options.length < 2 || typeof q.correctIndex !== 'number' || !q.options[q.correctIndex]
+    ) {
+      throw new Error('invalid question');
+    }
+  }
+  return data as Question[];
+}
+
 async function loadQuestions(): Promise<Question[]> {
   const res = await fetch(config.questionsUrl);
   if (!res.ok) throw new Error(`HTTP ${res.status}`);
-  return (await res.json()) as Question[];
+  return parseQuestions(await res.json());
 }
 
 async function loadJokes(): Promise<Joke[]> {
@@ -38,6 +51,8 @@ export function App({ repo: repoProp, questions: questionsProp, jokes: jokesProp
   const [repo, setRepo] = useState<StateRepository | null>(null);
   const [guide, setGuide] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const [attempt, setAttempt] = useState(0);
+  const [storageWarning, setStorageWarning] = useState(false);
 
   useEffect(() => {
     let alive = true;
@@ -52,18 +67,19 @@ export function App({ repo: repoProp, questions: questionsProp, jokes: jokesProp
         void requestPersistentStorage();
         if (alive) {
           setRepo(repo);
+          setStorageWarning(repo.storageKind === 'memory');
           setGuide(!state.installGuideHidden && !isStandalone());
         }
         applyTheme(state.settings.theme);
         if (alive) setSession(new StudySession(questions, state, repo, undefined, undefined, jokes));
       } catch {
-        if (alive) setError('No se han podido cargar las preguntas. Recarga la aplicación.');
+        if (alive) setError('No se han podido cargar las preguntas. Comprueba la conexión y vuelve a intentarlo.');
       }
     })();
     return () => {
       alive = false;
     };
-  }, []);
+  }, [attempt]);
 
   useEffect(() => {
     if (!session) return;
@@ -73,6 +89,12 @@ export function App({ repo: repoProp, questions: questionsProp, jokes: jokesProp
   if (session) {
     return (
       <div class="shell">
+        {storageWarning && (
+          <div class="storage-warning" role="alert" data-testid="storage-warning">
+            <span>Tu navegador no permite guardar datos (¿modo privado?). El progreso se perderá al cerrar la app.</span>
+            <button type="button" class="secondary" onClick={() => setStorageWarning(false)}>Entendido</button>
+          </div>
+        )}
         <div class="shell-main">
           {tab === 'study' && <StudyScreen session={session} />}
           {tab === 'stats' && <StatsScreen session={session} />}
@@ -96,6 +118,19 @@ export function App({ repo: repoProp, questions: questionsProp, jokes: jokesProp
       <div class="logo" aria-hidden="true">{config.logoEmoji}</div>
       <h1>{config.title}</h1>
       <p role={error ? 'alert' : 'status'}>{error ?? config.texts.placeholder}</p>
+      {error && (
+        <button
+          type="button"
+          class="next-btn retry-btn"
+          data-testid="retry"
+          onClick={() => {
+            setError(null);
+            setAttempt((n) => n + 1);
+          }}
+        >
+          Reintentar
+        </button>
+      )}
     </main>
   );
 }

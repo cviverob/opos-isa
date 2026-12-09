@@ -34,6 +34,7 @@
 :root[data-theme='light'] { color-scheme: light; }
 
 * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+html { -webkit-touch-callout: none; }
 html, body {
   margin: 0; background: var(--bg); color: var(--fg);
   font: 16px/1.4 system-ui, -apple-system, sans-serif;
@@ -42,7 +43,14 @@ html, body {
 body { min-height: 100dvh; }
 #app { min-height: 100dvh; }
 p { color: var(--muted); }
-button { font: inherit; color: inherit; }
+button { font: inherit; color: inherit; touch-action: manipulation; -webkit-touch-callout: none; user-select: none; -webkit-user-select: none; }
+input, textarea, select { font-size: 16px; touch-action: manipulation; }
+/* Question and joke text stay selectable (copy), UI chrome does not. */
+.question-text, .option-text, .joke-text { -webkit-touch-callout: default; }
+:focus { outline: none; }
+:focus-visible { outline: 3px solid var(--primary); outline-offset: 2px; }
+.option:focus-visible, .next-btn:focus-visible { outline-offset: 3px; }
+@media (forced-colors: active) { .option.correct, .option.wrong { border-width: 4px; } }
 
 .screen {
   min-height: 100dvh;
@@ -187,6 +195,8 @@ button { font: inherit; color: inherit; }
   min-height: 48px; padding: 0 20px; border-radius: 12px; font-size: 16px; font-weight: 700; cursor: pointer;
 }
 .danger { border: 0; background: var(--bad); color: #fff; }
+:root[data-theme='dark'] .danger { color: #1a0505; }
+@media (prefers-color-scheme: dark) { :root:not([data-theme='light']) .danger { color: #1a0505; } }
 .secondary { border: 1px solid var(--border); background: var(--bg); }
 .confirm-overlay {
   position: fixed; inset: 0; z-index: 20; display: flex; align-items: center; justify-content: center;
@@ -228,3 +238,30 @@ button { font: inherit; color: inherit; }
 .install-actions { flex: none; display: flex; flex-direction: column; gap: 10px; padding: 12px 20px 16px; border-top: 1px solid var(--border); }
 .install-actions button { min-height: 52px; border-radius: 14px; font-size: 17px; font-weight: 700; cursor: pointer; }
 .install-actions .primary { border: 0; background: var(--primary); color: var(--on-primary); }
+
+/* Storage warning (private mode) and load-error retry. */
+.storage-warning {
+  flex: none; display: flex; align-items: center; gap: 12px; font-size: 14px;
+  padding: calc(8px + var(--sat)) calc(12px + var(--sar)) 8px calc(12px + var(--sal));
+  background: var(--bad-bg); color: var(--bad); border-bottom: 1px solid var(--bad);
+}
+.storage-warning span { flex: 1; }
+.storage-warning .secondary { min-height: 44px; padding: 0 14px; flex: none; }
+.storage-warning + .shell-main .study-header, .storage-warning + .shell-main .panel-header { padding-top: 8px; }
+.retry-btn { max-width: 320px; margin-top: 16px; }
+
+/* Subtle motion (all disabled under prefers-reduced-motion). */
+@keyframes fade-in { from { opacity: 0; } to { opacity: 1; } }
+@keyframes pop-in { from { opacity: 0; transform: translateY(8px) scale(0.97); } to { opacity: 1; transform: none; } }
+@keyframes slide-up { from { opacity: 0; transform: translateY(6px); } to { opacity: 1; transform: none; } }
+@keyframes bounce { 0%, 100% { transform: scale(1); } 50% { transform: scale(1.12); } }
+.study-content > * { animation: slide-up 0.2s ease-out both; }
+.feedback, .cycle-notice { animation: pop-in 0.2s ease-out both; }
+.joke-overlay, .confirm-overlay { animation: fade-in 0.18s ease-out both; }
+.joke-dialog, .confirm-dialog { animation: pop-in 0.25s ease-out both; }
+.joke-art { animation: bounce 0.6s ease-out 0.25s both; }
+.option, .next-btn, .tab, .seg { transition: background-color 0.15s, border-color 0.15s, opacity 0.15s, transform 0.1s; }
+.option:not(:disabled):active, .next-btn:not(:disabled):active { transform: scale(0.98); }
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after { animation: none !important; transition: none !important; scroll-behavior: auto !important; }
+}

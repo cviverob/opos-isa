@@ -144,3 +144,11 @@ Typecheck y build limpios; tests verdes (incluida UI jsdom con safe-area inferio
 - WebKit no está instalado: los E2E corren en Chromium con emulación iPhone 13 (390x844). `npm run test:e2e` (11 tests, ~10 s).
 - `tests/e2e/screens.spec.ts`: capturas de estudio/respondida/estadísticas/ajustes/confirmación/chiste en claro y oscuro (`emulateMedia`) con insets simulados (`--sat` 47 px, `--sab` 34 px), comprobando sin desborde horizontal y que botones/radios no salen del viewport ni quedan bajo el inset inferior; y persistencia de respuesta en curso + ajustes + estadísticas tras recargar. El resto de flujos (chiste, offline con `context.setOffline`, ajustes, instalar) están en sus specs.
 - Capturas: `tests/e2e/screenshots/` (ignorada en git; se regenera al ejecutar los E2E). Las de `test-results/` son de los otros specs.
+
+## Pulido UX, accesibilidad y errores (tarea #412)
+- Errores: `parseQuestions` (App.tsx) valida el banco (vacío/malformado => error); pantalla de carga con `role=alert` y botón «Reintentar» (`data-testid=retry`, re-ejecuta la carga). `StateRepository.storageKind`; si es `memory` (IndexedDB y localStorage bloqueados, modo privado) se muestra un aviso descartable `storage-warning` y la app sigue funcionando.
+- Accesibilidad: `:focus-visible` con contorno propio, opciones con `aria-label` «A. texto», diálogo de chiste con foco atrapado y restaurado al cerrar, scroll al inicio en cada pregunta, contrastes verificados AA (≥4,5) en claro y oscuro (`.danger` oscuro con texto oscuro).
+- Movimiento: animaciones sutiles (entrada de pregunta, feedback, diálogos) anuladas con `prefers-reduced-motion: reduce`.
+- Táctil: `touch-action: manipulation`, `user-select:none` y `-webkit-touch-callout:none` en botones/UI (el texto de preguntas y chistes sigue siendo seleccionable), inputs 16 px, viewport `maximum-scale=1`.
+- Rendimiento: JS 41 kB (15 kB gzip), CSS 2,9 kB gzip, sin dependencias extra.
+- Tests: `tests/errors.test.tsx`, E2E `tests/e2e/errors.spec.ts` (capturas `test-results/error-*.png`).

@@ -10,12 +10,21 @@ interface Props {
 export function JokeDialog({ joke, onClose }: Props) {
   const btn = useRef<HTMLButtonElement>(null);
   useEffect(() => {
+    const previous = document.activeElement as HTMLElement | null;
     btn.current?.focus();
     const onKey = (e: KeyboardEvent) => {
       if (e.key === 'Escape') onClose();
+      // Single focusable control: keep focus inside the modal.
+      if (e.key === 'Tab') {
+        e.preventDefault();
+        btn.current?.focus();
+      }
     };
     window.addEventListener('keydown', onKey);
-    return () => window.removeEventListener('keydown', onKey);
+    return () => {
+      window.removeEventListener('keydown', onKey);
+      previous?.focus?.();
+    };
   }, []);
 
   return (
