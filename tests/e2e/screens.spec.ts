@@ -22,14 +22,15 @@ async function expectNoOverflow(page: Page) {
   const boxes = await page.locator('button:visible, [role="radio"]:visible, [role="tab"]:visible, input:visible').evaluateAll((els) =>
     els.map((e) => {
       const r = e.getBoundingClientRect();
-      return { name: (e.getAttribute('data-testid') ?? e.textContent ?? '').slice(0, 30), x: r.x, y: r.y, w: r.width, h: r.height };
+      return { name: (e.getAttribute('data-testid') ?? e.textContent ?? '').slice(0, 30), x: r.x, y: r.y, w: r.width, h: r.height, scrolls: !!e.closest('.study-content, .panel-content, .joke-body, .install-body, .confirm-dialog') };
     }),
   );
   for (const b of boxes) {
     if (b.w === 0 && b.h === 0) continue;
     expect(b.x, b.name).toBeGreaterThanOrEqual(0);
     expect(b.x + b.w, b.name).toBeLessThanOrEqual(vp.width + 0.5);
-    expect(b.y + b.h, b.name).toBeLessThanOrEqual(vp.height - 34 + 0.5);
+    // Large type: content scrolls inside its panel, so only fixed chrome must sit above the inset.
+    if (!b.scrolls) expect(b.y + b.h, b.name).toBeLessThanOrEqual(vp.height - 34 + 0.5);
   }
 }
 

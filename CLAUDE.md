@@ -158,3 +158,8 @@ Typecheck y build limpios; tests verdes (incluida UI jsdom con safe-area inferio
 - Truco: el logo es `div aria-hidden` sin role/tabindex/cursor; sólo añade `.hint` (borde discontinuo) a la correcta tras 3 toques.
 - Comodines: `tests/wildcards.test.ts` comprueba con el banco real (ids 85, 99, 119, 142) que «Todas/Ninguna…» quedan siempre al final al mezclar.
 - Los 16 requisitos de este fichero están cubiertos por los tests/E2E anteriores; sin pendientes conocidos. `.cacharrin/project.json` correcto (build + preview en `$PORT`).
+
+## Letra grande (tarea #416)
+- Escala tipográfica centralizada en variables `--fs-*` de `:root` (`src/ui/styles.css`): base/botones/ajustes/estadísticas/bienvenida/chiste 22 px, enunciado 25 px, opciones 22 px, secundario 18 px (nunca menos), pestañas 17 px, títulos 30 px, valores de estadística 36 px, interlineado `--lh` 1,4; títulos en negrita. Todo en `rem` (raíz 100 %); en iOS `@supports (font: -apple-system-body)` hace que rem siga Dynamic Type. NO poner `font-size` en `html` (rem se rompería): sólo en `body`.
+- Botones de confirmación apilados; textos con `overflow-wrap: anywhere`; el contenido largo hace scroll dentro de su panel.
+- E2E `tests/e2e/typography.spec.ts` (390x844 y 320x568: sin scroll horizontal, texto ≥16 px, botones ≥44 px, capturas `tests/e2e/screenshots/type-*`). `screens.spec.ts` admite que opciones/contenido desborden en vertical dentro del scroll. Ojo: `npm run test:e2e` reutiliza un preview ya levantado; reconstruir (`npm run build`) si hay CSS cambiado.

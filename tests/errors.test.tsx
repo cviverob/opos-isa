@@ -93,7 +93,7 @@ describe('accessibility', () => {
     const css = readFileSync('src/ui/styles.css', 'utf8');
     expect(css).toMatch(/prefers-reduced-motion: reduce/);
     expect(css).toMatch(/:focus-visible/);
-    expect(css).toMatch(/input, textarea, select \{ font-size: 16px/);
+    expect(css).toMatch(/input, textarea, select \{ font-size: max\(16px, 1rem\)/);
     expect(css).not.toMatch(/\b100vh\b/);
   });
 });
