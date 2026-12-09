@@ -1,19 +1,22 @@
 /** Tunable parameters of the spaced-repetition scheduler. */
 export interface SchedulerConfig {
-  /** Time until a failed question is due again, per review step (increasing). */
-  readonly reviewDelaysMillis: readonly number[];
-  /** Questions answered until a failed question is due again, per review step. */
-  readonly reviewDelaysQuestions: readonly number[];
+  /**
+   * Per review step, the inclusive [min, max] range of questions answered (since the answer that
+   * set the step) before the question is due again. The actual target is drawn at random in the
+   * range when the answer is recorded. Reviews are count-based only (no time component).
+   */
+  readonly reviewQuestionRanges: readonly (readonly [number, number])[];
   readonly masteredMinStreak: number;
   readonly masteredMinSeen: number;
   readonly masteredMinAccuracy: number;
 }
 
-const MINUTE = 60_000;
-
-export const defaultSchedulerConfig: SchedulerConfig = Object.freeze({
-  reviewDelaysMillis: [1, 5, 30, 180].map((m) => m * MINUTE),
-  reviewDelaysQuestions: [3, 8, 20, 50],
+export const defaultSchedulerConfig: SchedulerConfig = Object.freeze<SchedulerConfig>({
+  reviewQuestionRanges: [
+    [15, 20],
+    [30, 40],
+    [60, 80],
+  ],
   masteredMinStreak: 3,
   masteredMinSeen: 3,
   masteredMinAccuracy: 0.75,
@@ -24,14 +27,16 @@ export function createSchedulerConfig(
   overrides: Partial<SchedulerConfig> = {},
 ): SchedulerConfig {
   const cfg = { ...defaultSchedulerConfig, ...overrides };
-  if (cfg.reviewDelaysMillis.length === 0) throw new Error("at least one review step");
-  if (cfg.reviewDelaysMillis.length !== cfg.reviewDelaysQuestions.length) {
-    throw new Error("delay lists must match");
-  }
-  if (!cfg.reviewDelaysQuestions.every((q) => q >= 1)) {
-    throw new Error("question delay must be >= 1");
+  if (cfg.reviewQuestionRanges.length === 0) throw new Error("at least one review step");
+  let prevMin = 0;
+  for (const [lo, hi] of cfg.reviewQuestionRanges) {
+    if (!Number.isInteger(lo) || !Number.isInteger(hi) || lo < 1 || hi < lo) {
+      throw new Error("invalid question range");
+    }
+    if (lo < prevMin) throw new Error("ranges must not decrease");
+    prevMin = lo;
   }
   return cfg;
 }
 
-export const reviewSteps = (c: SchedulerConfig): number => c.reviewDelaysMillis.length;
+export const reviewSteps = (c: SchedulerConfig): number => c.reviewQuestionRanges.length;

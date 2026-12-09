@@ -1,11 +1,13 @@
+import type { Random } from "./random";
 import { defaultSchedulerConfig, reviewSteps, type SchedulerConfig } from "./schedulerConfig";
 
 export const NOT_IN_REVIEW = -1;
 
 /**
  * Immutable per-question history. `reviewStep` is -1 when not in the failed-review loop;
- * otherwise an index into the config delay lists. A review is due when EITHER the time OR the
- * question-count threshold has been reached.
+ * otherwise an index into `config.reviewQuestionRanges`. A review is due once the global answered
+ * counter reaches `dueAtAnswerCount`. `dueAtMillis` is legacy (old time-based schema): always null
+ * for new data and ignored; see `migrateLegacyReview`.
  */
 export interface QuestionProgress {
   readonly questionId: number;
@@ -44,11 +46,11 @@ export const isNeverSeen = (p: QuestionProgress): boolean => p.timesSeen === 0;
 export const accuracy = (p: QuestionProgress): number =>
   p.timesSeen === 0 ? 0 : p.correctCount / p.timesSeen;
 
-export function isReviewDue(p: QuestionProgress, nowMillis: number, answeredCount: number): boolean {
+export function isReviewDue(p: QuestionProgress, answeredCount: number): boolean {
   return (
     isInReview(p) &&
-    ((p.dueAtMillis !== null && nowMillis >= p.dueAtMillis) ||
-      (p.dueAtAnswerCount !== null && answeredCount >= p.dueAtAnswerCount))
+    p.dueAtAnswerCount !== null &&
+    answeredCount >= p.dueAtAnswerCount
   );
 }
 
@@ -72,6 +74,7 @@ export function afterAnswer(
   nowMillis: number,
   answeredCountAfter: number,
   config: SchedulerConfig = defaultSchedulerConfig,
+  random?: Random,
 ): QuestionProgress {
   const base: QuestionProgress = {
     ...p,
@@ -88,7 +91,34 @@ export function afterAnswer(
   return {
     ...base,
     reviewStep: nextStep,
-    dueAtMillis: nowMillis + config.reviewDelaysMillis[nextStep]!,
-    dueAtAnswerCount: answeredCountAfter + config.reviewDelaysQuestions[nextStep]!,
+    dueAtMillis: null,
+    dueAtAnswerCount: answeredCountAfter + drawGap(config, nextStep, random),
+  };
+}
+
+/** Questions to wait at `step`: random in the configured range (the minimum without a Random). */
+function drawGap(config: SchedulerConfig, step: number, random?: Random): number {
+  const [lo, hi] = config.reviewQuestionRanges[step]!;
+  return random ? lo + random.nextInt(hi - lo + 1) : lo;
+}
+
+/**
+ * Soft migration of progress saved with the old schema (time OR count, steps 3/8/20/50 questions):
+ * a question in review that still carries `dueAtMillis` gets a fresh count-based due date from the
+ * current answered counter (step clamped to the new last step). Anything else is returned as is.
+ */
+export function migrateLegacyReview(
+  p: QuestionProgress,
+  answeredCount: number,
+  config: SchedulerConfig,
+  random: Random,
+): QuestionProgress {
+  if (!isInReview(p) || p.dueAtMillis === null) return p;
+  const step = Math.min(p.reviewStep, reviewSteps(config) - 1);
+  return {
+    ...p,
+    reviewStep: step,
+    dueAtMillis: null,
+    dueAtAnswerCount: answeredCount + drawGap(config, step, random),
   };
 }

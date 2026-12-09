@@ -3,6 +3,7 @@ import {
   advanceJokeStreak,
   newProgress,
   pickJoke,
+  migrateLegacyReview,
   optionOrderFor,
   systemClock,
   systemRandom,
@@ -38,7 +39,7 @@ export class StudySession {
   constructor(
     readonly questions: readonly Question[],
     initial: AppState,
-    private readonly repo: Pick<StateRepository, 'saveAnswer' | 'saveCurrent' | 'saveScheduler' | 'savePendingJoke' | 'saveSettings' | 'resetProgress'>,
+    private readonly repo: Pick<StateRepository, 'saveAnswer' | 'saveProgress' | 'saveCurrent' | 'saveScheduler' | 'savePendingJoke' | 'saveSettings' | 'resetProgress'>,
     private readonly random: Random = systemRandom,
     clock: Clock = systemClock,
     private readonly jokes: readonly Joke[] = [],
@@ -47,14 +48,31 @@ export class StudySession {
     this.scheduler = new SpacedRepetitionScheduler(clock);
     this.byId = new Map(questions.map((q) => [q.id, q]));
     this.ids = questions.map((q) => q.id);
+    this.migrateLegacyReviews();
     // Drop a stale in-progress question (bank changed) and make sure one exists.
-    if (!initial.current || !this.byId.has(initial.current.questionId)) this.state = { ...initial, current: null };
+    if (!initial.current || !this.byId.has(initial.current.questionId)) this.state = { ...this.state, current: null };
     if (!this.state.current) this.advance();
     // A pending joke whose id left the bank cannot be shown: drop it.
     if (initial.pendingJoke !== null && !this.pendingJoke) {
       this.state = { ...this.state, pendingJoke: null };
       void this.repo.savePendingJoke(null);
     }
+  }
+
+  /** Re-dates reviews saved with the old time-based schema (see `migrateLegacyReview`). */
+  private migrateLegacyReviews(): void {
+    const count = this.state.scheduler.answeredCount;
+    const progress = { ...this.state.progress };
+    let changed = false;
+    for (const [key, p] of Object.entries(progress)) {
+      const m = migrateLegacyReview(p, count, this.scheduler.config, this.random);
+      if (m !== p) {
+        progress[Number(key)] = m;
+        changed = true;
+        void this.repo.saveProgress(m);
+      }
+    }
+    if (changed) this.state = { ...this.state, progress };
   }
 
   /** Joke waiting to be dismissed (picked at the 5th correct answer; restored after a reload). */
@@ -133,7 +151,7 @@ export class StudySession {
     if (!q || !c || c.answeredIndex !== null || position < 0 || position >= c.optionOrder.length) return null;
     const correct = c.optionOrder[position] === q.correctIndex;
     const prev: QuestionProgress = this.state.progress[q.id] ?? newProgress(q.id);
-    const res = this.scheduler.recordAnswer(this.ids, prev, this.state.scheduler, correct);
+    const res = this.scheduler.recordAnswer(this.ids, prev, this.state.scheduler, correct, this.random);
     const current = { ...c, answeredIndex: position };
     const current0 = this.state.streaks;
     const streak = correct ? current0.current + 1 : 0;

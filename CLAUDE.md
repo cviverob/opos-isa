@@ -7,7 +7,7 @@ Fuente: `/var/lib/cacharrin-claude/inputs/opos-isa/preguntas.pdf` (75 págs; cer
 
 ## Requisitos funcionales
 1. `public/questions.json` `[{id,text,options[4],correctIndex}]` extraído del PDF con `tools/extract_questions.py` y validado con `tools/validate_questions.py` (300, 4 opciones, 1 correcta, ids únicos, sin cabeceras/pies colados).
-2. Selección de pregunta: (a) falladas con revisión vencida (por tiempo o por nº de preguntas; pasos 1/5/30/180 min o 3/8/20/50 preguntas; fallar reinicia el paso), (b) nunca vistas, (c) menos dominadas; nunca repetir la inmediata. `Clock` y `Random` inyectables.
+2. Selección de pregunta: (a) falladas con revisión vencida (sólo por nº de preguntas contestadas: objetivo aleatorio 15-20 tras fallar, luego 30-40 y 60-80 tras aciertos en revisión; fallar reinicia al paso 0), (b) nunca vistas, (c) menos dominadas; nunca repetir la inmediata. `Clock` y `Random` inyectables.
 3. Historial por pregunta: vistas, aciertos, fallos, última vez, racha, paso de revisión.
 4. Ciclos con contador visible.
 5. Ajuste «mezclar opciones» (persistente); opciones tipo «Todas/Ninguna/Ambas…» siempre al final; no mezclar preguntas cuyas opciones referencian otras por letra (como Juana).
@@ -88,7 +88,7 @@ Typecheck y build limpios; tests verdes (incluida UI jsdom con safe-area inferio
 - `tests/questions.test.ts` valida el JSON (300, 4 opciones distintas, ids únicos, sin texto de cabecera/pie, casos que cruzan página). Distribución de correctas: A 51, B 62, C 105, D 82.
 
 ## Dominio SRS (tarea #402)
-- `src/domain/` (puro, inmutable, sin DOM): `clock.ts` (`Clock`, `systemClock`), `random.ts` (`Random.nextInt(bound)`, `seededRandom` mulberry32), `schedulerConfig.ts` (pasos 1/5/30/180 min y 3/8/20/50 preguntas; `createSchedulerConfig` valida), `questionProgress.ts` (funciones sobre el interfaz `QuestionProgress`: `newProgress`, `afterAnswer`, `isReviewDue`, `isMastered`, `accuracy`), `schedulerState.ts` (`seenInCycle` es array serializable), `scheduler.ts` (`SpacedRepetitionScheduler.next/recordAnswer`), `tripleTap.ts`. Reexportado desde `src/domain/index.ts`.
+- `src/domain/` (puro, inmutable, sin DOM): `clock.ts` (`Clock`, `systemClock`), `random.ts` (`Random.nextInt(bound)`, `seededRandom` mulberry32), `schedulerConfig.ts` (`reviewQuestionRanges` [15,20],[30,40],[60,80]; `createSchedulerConfig` valida), `questionProgress.ts` (funciones sobre el interfaz `QuestionProgress`: `newProgress`, `afterAnswer`, `isReviewDue`, `isMastered`, `accuracy`), `schedulerState.ts` (`seenInCycle` es array serializable), `scheduler.ts` (`SpacedRepetitionScheduler.next/recordAnswer`), `tripleTap.ts`. Reexportado desde `src/domain/index.ts`.
 - Port 1:1 de Juana: prioridad falladas vencidas (la más atrasada) > nunca vistas > menos dominadas (precisión, racha, más antigua); nunca repite la inmediata salvo que sea la única; ciclo se completa al ver todas. Tests en `tests/scheduler.test.ts` y `tests/tripleTap.test.ts`.
 - Las rachas actual/mejor global y la de chistes se implementarán en la capa de datos/UI (no en #402).
 
@@ -163,3 +163,8 @@ Typecheck y build limpios; tests verdes (incluida UI jsdom con safe-area inferio
 - Escala tipográfica centralizada en variables `--fs-*` de `:root` (`src/ui/styles.css`): base/botones/ajustes/estadísticas/bienvenida/chiste 22 px, enunciado 25 px, opciones 22 px, secundario 18 px (nunca menos), pestañas 17 px, títulos 30 px, valores de estadística 36 px, interlineado `--lh` 1,4; títulos en negrita. Todo en `rem` (raíz 100 %); en iOS `@supports (font: -apple-system-body)` hace que rem siga Dynamic Type. NO poner `font-size` en `html` (rem se rompería): sólo en `body`.
 - Botones de confirmación apilados; textos con `overflow-wrap: anywhere`; el contenido largo hace scroll dentro de su panel.
 - E2E `tests/e2e/typography.spec.ts` (390x844 y 320x568: sin scroll horizontal, texto ≥16 px, botones ≥44 px, capturas `tests/e2e/screenshots/type-*`). `screens.spec.ts` admite que opciones/contenido desborden en vertical dentro del scroll. Ojo: `npm run test:e2e` reutiliza un preview ya levantado; reconstruir (`npm run build`) si hay CSS cambiado.
+
+## Repaso tras fallo a las 15-20 preguntas (tarea #418)
+- `SchedulerConfig.reviewQuestionRanges` (único sitio): rango [mín,máx] de preguntas contestadas por paso; el objetivo se sortea con el `Random` inyectado al registrar la respuesta (`recordAnswer(..., random)` / `afterAnswer(..., config, random)`; sin Random usa el mínimo). Se quitó el vencimiento por tiempo (`dueAtMillis` queda sólo por compatibilidad, siempre null).
+- Selección: una fallada no vence antes de su mínimo y no entra en las fases «nuevas/menos dominadas» mientras espera, salvo que el resto del banco sea menor que el mínimo del paso 0 (banco pequeño: no se bloquea). Varias vencidas: la de `dueAtAnswerCount` menor. Nunca la inmediata.
+- Migración suave: `migrateLegacyReview` (y `StudySession` al construirse, persistiendo) recalcula las revisiones guardadas con el esquema viejo (las que tienen `dueAtMillis`) con el paso acotado al último nuevo. Tests: `tests/scheduler.test.ts`, `tests/legacyMigration.test.ts`.

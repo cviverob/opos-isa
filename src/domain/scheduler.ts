@@ -3,6 +3,7 @@ import type { Random } from "./random";
 import {
   accuracy,
   afterAnswer,
+  isInReview,
   isNeverSeen,
   isReviewDue,
   newProgress,
@@ -54,7 +55,6 @@ export class SpacedRepetitionScheduler {
     random: Random,
   ): number | null {
     if (questionIds.length === 0) return null;
-    const now = this.clock.nowMillis();
     const p = (id: number): QuestionProgress => progress.get(id) ?? newProgress(id);
 
     const all = [...new Set(questionIds)];
@@ -62,16 +62,21 @@ export class SpacedRepetitionScheduler {
     const allowed = notLast.length > 0 ? notLast : all;
 
     // 1) failed questions due for review (most overdue first).
-    const due = allowed.map(p).filter((q) => isReviewDue(q, now, state.answeredCount));
+    const due = allowed.map(p).filter((q) => isReviewDue(q, state.answeredCount));
     if (due.length > 0) {
-      const dueAt = (q: QuestionProgress): number => q.dueAtMillis ?? Infinity;
+      const dueAt = (q: QuestionProgress): number => q.dueAtAnswerCount ?? Infinity;
       const oldest = Math.min(...due.map(dueAt));
       return pick(due.filter((q) => dueAt(q) === oldest), random);
     }
 
     const seen = new Set(state.seenInCycle);
-    const pending = allowed.filter((id) => !seen.has(id));
-    const pool = (pending.length > 0 ? pending : allowed).map(p);
+    // Failed questions still waiting for their minimum gap are held back, unless the rest of the
+    // bank is too small for the gap to make sense (then they may come back earlier, never block).
+    const eligible = allowed.filter((id) => !isInReview(p(id)));
+    const minGap = this.config.reviewQuestionRanges[0]![0];
+    const base = eligible.length >= minGap ? eligible : allowed;
+    const pending = base.filter((id) => !seen.has(id));
+    const pool = (pending.length > 0 ? pending : base).map(p);
 
     // 2) never seen.
     const fresh = pool.filter(isNeverSeen);
@@ -88,9 +93,10 @@ export class SpacedRepetitionScheduler {
     current: QuestionProgress,
     state: SchedulerState,
     correct: boolean,
+    random?: Random,
   ): AnswerResult {
     const count = state.answeredCount + 1;
-    const updated = afterAnswer(current, correct, this.clock.nowMillis(), count, this.config);
+    const updated = afterAnswer(current, correct, this.clock.nowMillis(), count, this.config, random);
     const seen = new Set(state.seenInCycle);
     seen.add(current.questionId);
     const completed = questionIds.length > 0 && questionIds.every((id) => seen.has(id));

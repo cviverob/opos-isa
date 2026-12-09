@@ -5,6 +5,7 @@ import {
   accuracy,
   afterAnswer,
   createSchedulerConfig,
+  migrateLegacyReview,
   initialSchedulerState,
   isInReview,
   isMastered,
@@ -39,7 +40,7 @@ describe("SpacedRepetitionScheduler", () => {
       return sched.next(this.list, this.progress, this.state, this.random);
     }
     answer(id: number, correct: boolean): AnswerResult {
-      const r = sched.recordAnswer(this.list, this.progress.get(id) ?? P(id), this.state, correct);
+      const r = sched.recordAnswer(this.list, this.progress.get(id) ?? P(id), this.state, correct, this.random);
       this.progress = new Map(this.progress).set(id, r.progress);
       this.state = r.state;
       return r;
@@ -77,69 +78,131 @@ describe("SpacedRepetitionScheduler", () => {
     expect(s.state.answeredCount).toBe(10);
   });
 
-  it("failed question reappears after few questions", () => {
-    const s = sim();
+  const big = Array.from({ length: 100 }, (_, i) => i + 1);
+
+  /** Answers a failed question then plays on; returns how many questions passed before it came back. */
+  function gapAfterFail(seed: number): number {
+    const s = sim(seed, big);
     const failed = s.next()!;
     s.answer(failed, false);
-    for (let i = 0; i < 3; i++) {
+    let gap = 0;
+    for (;;) {
+      const id = s.next()!;
+      if (id === failed) return gap;
+      s.answer(id, true);
+      gap++;
+      if (gap > 200) throw new Error("never came back");
+    }
+  }
+
+  it("failed question never reappears before 15 questions, and by 20 at the latest", () => {
+    const gaps = new Set<number>();
+    for (let seed = 1; seed <= 60; seed++) {
+      const g = gapAfterFail(seed);
+      expect(g).toBeGreaterThanOrEqual(15);
+      expect(g).toBeLessThanOrEqual(20);
+      gaps.add(g);
+    }
+    expect(gaps.size).toBeGreaterThan(2);
+  });
+
+  it("time passing does not bring a failed question back early", () => {
+    const s = sim(3, big);
+    const failed = s.next()!;
+    s.answer(failed, false);
+    clock.now += 24 * 60 * MIN;
+    for (let i = 0; i < 14; i++) {
       const id = s.next()!;
       expect(id).not.toBe(failed);
       s.answer(id, true);
     }
-    expect(s.next()).toBe(failed);
   });
 
-  it("failed question reappears after time", () => {
-    const s = sim();
+  it("gap is deterministic for a seed", () => {
+    expect(gapAfterFail(9)).toBe(gapAfterFail(9));
+  });
+
+  it("small bank: failed question is not blocked", () => {
+    const s = sim(1, [1, 2, 3]);
     const failed = s.next()!;
     s.answer(failed, false);
-    s.answer(s.next()!, true);
-    expect(s.next()).not.toBe(failed);
-    clock.now += 2 * MIN;
-    expect(s.next()).toBe(failed);
+    const seq = Array.from({ length: 6 }, () => {
+      const id = s.next()!;
+      s.answer(id, true);
+      return id;
+    });
+    expect(seq).toContain(failed);
+    expect(seq.every((id, i) => i === 0 || id !== seq[i - 1])).toBe(true);
+  });
+
+  it("single question bank with failed review does not block", () => {
+    const s = sim(1, [5]);
+    s.answer(s.next()!, false);
+    expect(s.next()).toBe(5);
   });
 
   it("just failed is not repeated immediately even if due", () => {
     const s = sim();
     const failed = s.next()!;
     s.answer(failed, false);
-    clock.now += 10 * MIN;
+    s.state = { ...s.state, answeredCount: s.state.answeredCount + 100 };
     expect(s.next()).not.toBe(failed);
   });
 
   it("intervals grow with consecutive correct answers", () => {
     const cfg = sched.config;
-    let p = afterAnswer(P(1), false, 0, 1, cfg);
-    const delays = [p.dueAtMillis!];
+    const rnd = seededRandom(5);
+    let p = afterAnswer(P(1), false, 0, 1, cfg, rnd);
     const gaps = [p.dueAtAnswerCount! - 1];
+    expect(p.dueAtMillis).toBeNull();
     let count = 1;
-    for (let i = 0; i < 3; i++) {
+    for (let i = 0; i < 2; i++) {
       count++;
-      p = afterAnswer(p, true, 0, count, cfg);
-      delays.push(p.dueAtMillis!);
+      p = afterAnswer(p, true, 0, count, cfg, rnd);
+      expect(p.reviewStep).toBe(i + 1);
       gaps.push(p.dueAtAnswerCount! - count);
     }
-    expect(delays).toEqual([...delays].sort((a, b) => a - b));
-    expect(new Set(delays).size).toBe(delays.length);
-    expect(gaps).toEqual([...gaps].sort((a, b) => a - b));
-    expect(new Set(gaps).size).toBe(gaps.length);
-    expect(delays.map((d) => d / MIN)).toEqual([1, 5, 30, 180]);
-    expect(gaps).toEqual([3, 8, 20, 50]);
+    const ranges = cfg.reviewQuestionRanges;
+    expect(ranges).toEqual([[15, 20], [30, 40], [60, 80]]);
+    gaps.forEach((g, i) => {
+      expect(g).toBeGreaterThanOrEqual(ranges[i]![0]);
+      expect(g).toBeLessThanOrEqual(ranges[i]![1]);
+    });
+    expect(gaps[0]!).toBeLessThan(gaps[1]!);
+    expect(gaps[1]!).toBeLessThan(gaps[2]!);
     count++;
-    p = afterAnswer(p, true, 0, count, cfg);
+    p = afterAnswer(p, true, 0, count, cfg, rnd);
     expect(isInReview(p)).toBe(false);
-    expect(p.dueAtMillis).toBeNull();
+    expect(p.dueAtAnswerCount).toBeNull();
   });
 
-  it("failing again resets interval", () => {
+  it("failing again resets to step 0", () => {
     const cfg = sched.config;
-    let p = afterAnswer(P(1), false, 0, 1, cfg);
-    p = afterAnswer(afterAnswer(p, true, 0, 2, cfg), true, 0, 3, cfg);
+    const rnd = seededRandom(2);
+    let p = afterAnswer(P(1), false, 0, 1, cfg, rnd);
+    p = afterAnswer(afterAnswer(p, true, 0, 2, cfg, rnd), true, 0, 3, cfg, rnd);
     expect(p.reviewStep).toBe(2);
-    p = afterAnswer(p, false, 0, 4, cfg);
+    p = afterAnswer(p, false, 0, 4, cfg, rnd);
     expect(p.reviewStep).toBe(0);
     expect(p.streak).toBe(0);
-    expect(p.dueAtMillis).toBe(cfg.reviewDelaysMillis[0]);
+    expect(p.dueAtAnswerCount! - 4).toBeGreaterThanOrEqual(15);
+    expect(p.dueAtAnswerCount! - 4).toBeLessThanOrEqual(20);
+  });
+
+  it("migrates legacy time-based reviews to the new count schedule", () => {
+    const legacy = P(1, { timesSeen: 2, wrongCount: 2, reviewStep: 3, dueAtMillis: 99, dueAtAnswerCount: 5 });
+    const m = migrateLegacyReview(legacy, 100, defaultSchedulerConfig, seededRandom(1));
+    expect(m.dueAtMillis).toBeNull();
+    expect(m.reviewStep).toBe(2);
+    expect(m.dueAtAnswerCount! - 100).toBeGreaterThanOrEqual(60);
+    expect(m.dueAtAnswerCount! - 100).toBeLessThanOrEqual(80);
+    expect(m.timesSeen).toBe(2);
+    const step0 = migrateLegacyReview({ ...legacy, reviewStep: 0 }, 100, defaultSchedulerConfig, seededRandom(1));
+    expect(step0.dueAtAnswerCount! - 100).toBeGreaterThanOrEqual(15);
+    // already migrated / not in review: untouched
+    expect(migrateLegacyReview(m, 100, defaultSchedulerConfig, seededRandom(1))).toBe(m);
+    const plain = P(2);
+    expect(migrateLegacyReview(plain, 100, defaultSchedulerConfig, seededRandom(1))).toBe(plain);
   });
 
   it("correct on first try never enters review", () => {
@@ -149,25 +212,22 @@ describe("SpacedRepetitionScheduler", () => {
   });
 
   it("due review beats never seen", () => {
-    const s = sim();
+    const s = sim(4, big);
     const failed = s.next()!;
     s.answer(failed, false);
-    clock.now += 5 * MIN;
-    const other = s.next()!;
-    expect(other).not.toBe(failed);
-    s.answer(other, true);
+    s.answer(s.next()!, true);
+    s.state = { ...s.state, answeredCount: s.state.answeredCount + 20 };
     expect(s.next()).toBe(failed);
   });
 
   it("most overdue due review first", () => {
-    const s = sim();
+    const s = sim(4, big);
     const a = s.next()!;
     s.answer(a, false);
-    clock.now += MIN / 2;
+    s.answer(s.next()!, true);
     const b = s.next()!;
     s.answer(b, false);
-    s.answer(s.next()!, true);
-    clock.now += 20 * MIN;
+    s.state = { ...s.state, answeredCount: s.state.answeredCount + 40 };
     expect(s.next()).toBe(a);
   });
 
@@ -279,8 +339,9 @@ describe("SpacedRepetitionScheduler", () => {
   });
 
   it("invalid config rejected", () => {
-    expect(() => createSchedulerConfig({ reviewDelaysMillis: [1], reviewDelaysQuestions: [1, 2] })).toThrow();
-    expect(() => createSchedulerConfig({ reviewDelaysMillis: [], reviewDelaysQuestions: [] })).toThrow();
-    expect(() => createSchedulerConfig({ reviewDelaysMillis: [1], reviewDelaysQuestions: [0] })).toThrow();
+    expect(() => createSchedulerConfig({ reviewQuestionRanges: [] })).toThrow();
+    expect(() => createSchedulerConfig({ reviewQuestionRanges: [[0, 3]] })).toThrow();
+    expect(() => createSchedulerConfig({ reviewQuestionRanges: [[5, 3]] })).toThrow();
+    expect(() => createSchedulerConfig({ reviewQuestionRanges: [[10, 12], [5, 6]] })).toThrow();
   });
 });
