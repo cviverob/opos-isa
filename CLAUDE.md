@@ -75,3 +75,8 @@ Typecheck y build limpios; tests verdes (incluida UI jsdom con safe-area inferio
 - Regenerar: `~/work/venv/bin/python -I tools/extract_questions.py [pdf] [salida]` (por defecto `~/work/opos-pdf-isa/preguntas.pdf` -> `public/questions.json`) y validar con `~/work/venv/bin/python -I tools/validate_questions.py`.
 - El extractor recorre el anexo (desde la página con «Listado de preguntas definitivo»), descarta cabeceras y pies por página, y usa una máquina de estados (id esperado consecutivo) para soportar enunciados/opciones que cruzan página y números pegados al texto (`298. Señale…`).
 - `tests/questions.test.ts` valida el JSON (300, 4 opciones distintas, ids únicos, sin texto de cabecera/pie, casos que cruzan página). Distribución de correctas: A 51, B 62, C 105, D 82.
+
+## Dominio SRS (tarea #402)
+- `src/domain/` (puro, inmutable, sin DOM): `clock.ts` (`Clock`, `systemClock`), `random.ts` (`Random.nextInt(bound)`, `seededRandom` mulberry32), `schedulerConfig.ts` (pasos 1/5/30/180 min y 3/8/20/50 preguntas; `createSchedulerConfig` valida), `questionProgress.ts` (funciones sobre el interfaz `QuestionProgress`: `newProgress`, `afterAnswer`, `isReviewDue`, `isMastered`, `accuracy`), `schedulerState.ts` (`seenInCycle` es array serializable), `scheduler.ts` (`SpacedRepetitionScheduler.next/recordAnswer`), `tripleTap.ts`. Reexportado desde `src/domain/index.ts`.
+- Port 1:1 de Juana: prioridad falladas vencidas (la más atrasada) > nunca vistas > menos dominadas (precisión, racha, más antigua); nunca repite la inmediata salvo que sea la única; ciclo se completa al ver todas. Tests en `tests/scheduler.test.ts` y `tests/tripleTap.test.ts`.
+- Las rachas actual/mejor global y la de chistes se implementarán en la capa de datos/UI (no en #402).
