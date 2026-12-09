@@ -1,14 +1,27 @@
 import { defineConfig } from 'vitest/config';
+import type { Plugin } from 'vite';
 import preact from '@preact/preset-vite';
 import { VitePWA } from 'vite-plugin-pwa';
 import { config } from './src/config.ts';
 
 const base = process.env.VITE_BASE || './';
 
+/** Rellena los %TOKENS% de index.html desde src/config.ts (única fuente de verdad). */
+const configHtml = (): Plugin => ({
+  name: 'config-html',
+  transformIndexHtml: (html) =>
+    html
+      .replaceAll('%TITLE%', config.title)
+      .replaceAll('%SHORT_NAME%', config.shortName)
+      .replaceAll('%DESCRIPTION%', config.description)
+      .replaceAll('%THEME_COLOR%', config.themeColor),
+});
+
 export default defineConfig({
   base,
   plugins: [
     preact(),
+    configHtml(),
     VitePWA({
       registerType: 'prompt',
       injectRegister: 'auto',

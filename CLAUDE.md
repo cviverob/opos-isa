@@ -58,7 +58,18 @@ npm run typecheck
 Código en inglés, UI en español. Inmutabilidad en el dominio; el dominio no toca DOM ni almacenamiento. Colores sólo vía variables CSS de tema (claro/oscuro). Toda pantalla respeta safe-area arriba y abajo y `viewport-fit=cover`. `100dvh`, nunca `100vh` puro. Sin commits ni push; sin desplegar.
 
 ## Cómo crear otra oposición
-Copiar el proyecto; editar `src/config.ts` (título, nombre corto, themeColor, emoji logo, ids de storage únicos); sustituir el PDF y adaptar `tools/extract_questions.py` si cambia el formato; regenerar `questions.json` y `jokes.json`; regenerar iconos (`tools/make_icons.py` usa emoji/color de config); ajustar `VITE_BASE` y el nombre del repo en README. (Completar con detalles reales al terminar la tarea de plantilla.)
+1. Copiar el proyecto (sin `node_modules/`, `dist/`, `.git/`) y `npm ci --include=dev`.
+2. Editar `src/config.ts`: `title`, `shortName`, `description`, `themeColor`, `backgroundColor`, `logoEmoji`, `storageId` (único por oposición: separa los datos en el mismo dominio), `texts`. `index.html` (título, descripción, theme-color, título iOS) y el manifest se rellenan solos desde la config (plugin `config-html` en `vite.config.ts`, tokens `%TITLE%` etc.).
+3. Preguntas: copiar el PDF a `~/work/opos-pdf-<x>/preguntas.pdf`, adaptar `tools/extract_questions.py` si cambia el formato y ejecutar `~/work/venv/bin/python -I tools/extract_questions.py [pdf] [salida]` + `tools/validate_questions.py` (esperan 300 preguntas: ajustar el total en el validador y en `tests/questions.test.ts`).
+4. Chistes: editar `tools/jokes_data.txt` (`emoji|texto`) y ejecutar `tools/generate_jokes.py` (≥300, sin duplicados).
+5. Iconos y splash: `~/work/venv/bin/python -I tools/make_icons.py` (lee color/emoji/nombre de la config).
+6. Colores de la UI: `--primary` y `--hint` en `src/ui/styles.css` (tema claro/oscuro) y `DARK_COLOR` en `src/ui/theme.ts`; alinearlos con `themeColor`.
+7. Textos específicos que quedan fuera de config (verificado con grep): la regex de `src/domain/shuffle.ts` menciona «funciones del celador» (heurística de referencias entre opciones; revisar con el nuevo banco), `README.md` (nombre/título), `tests/build.test.ts` (nombre del manifest `Opos Isa` y base `/opos-isa/`).
+8. Despliegue: `.github/workflows/deploy.yml` usa `VITE_BASE=/${{ github.event.repository.name }}/` y no necesita cambios. Probar la base con `VITE_BASE=/repo/ npx vite build --outDir /tmp/x && VITE_BASE=/repo/ npx vite preview --outDir /tmp/x` (verificado: `/repo/`, manifest, sw.js, questions.json e iconos responden 200).
+
+## Despliegue (tarea #411)
+- `.github/workflows/deploy.yml` (no ejecutado): push a `main`/manual -> `npm ci --include=dev`, `npm test`, `npm run build` con `VITE_BASE=/<repo>/`, `configure-pages`, `upload-pages-artifact` (`dist`) y job `deploy` con `deploy-pages`; permisos `contents: read, pages: write, id-token: write`. Requiere Settings › Pages › Source = GitHub Actions.
+- `README.md` en español: desarrollo, Pages, instalación en iPhone, offline.
 
 ## Definition of done
 Typecheck y build limpios; tests verdes (incluida UI jsdom con safe-area inferior por pantalla); probado en Chromium headless 390x844 (flujo, recarga, offline); capturas revisadas; notas añadidas a este fichero; `.cacharrin/project.json` correcto.
