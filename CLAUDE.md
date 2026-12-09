@@ -104,3 +104,9 @@ Typecheck y build limpios; tests verdes (incluida UI jsdom con safe-area inferio
 - `src/ui/JokeDialog.tsx`: modal (`role=dialog`, `aria-modal`, Escape cierra) con ilustración emoji grande sobre degradado `colors`, texto con scroll (`.joke-body`) y barra de acción separada (`.joke-actions`, botón «Continuar» ≥44 px). El overlay suma `--sat/--sab/--sal/--sar`. Recargar con el diálogo abierto lo restaura sin elegir otro chiste.
 - `App` carga `jokes.json` (`config.jokesUrl`; fallo => sin chistes, prop `jokes` inyectable en tests).
 - Tests: `tests/jokeDialog.test.tsx` (5.º acierto, fallo, cierre, sin repetición, recarga, safe-area), E2E `tests/e2e/joke.spec.ts` (captura `test-results/joke-1-dialog.png`).
+
+## Estadísticas y navegación (tarea #407)
+- `src/ui/App.tsx` monta `.shell` (100dvh): `.shell-main` (pantalla activa: Estudio/Estadísticas/Ajustes) + `TabBar` inferior (`src/ui/TabBar.tsx`, `data-testid=tabbar/tab-*`, ≥56 px). La barra de pestañas es dueña del inset inferior (`--sab`); dentro del shell `.study-bar` usa sólo 12 px (regla `.shell-main .study-bar`). `.panel/.panel-header/.panel-content` son el layout de pantallas secundarias (safe-area arriba con `--sat`).
+- `src/domain/stats.ts`: `computeStats(ids, progress)` (vistas, dominadas, pendientes = total − dominadas, % aciertos global redondeado o null). `src/ui/StatsScreen.tsx` añade rachas (`state.streaks`) y ciclo. Se vuelve a calcular al entrar en la pestaña.
+- `SettingsScreen.tsx` es un marcador («Próximamente»): lo implementa la tarea de Ajustes.
+- Tests: `tests/stats.test.tsx` (datos conocidos, navegación, safe-area), E2E `tests/e2e/stats.spec.ts` (capturas `test-results/stats-*.png`).

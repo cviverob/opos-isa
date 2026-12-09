@@ -175,7 +175,7 @@ describe('safe-area', () => {
     expect(rule('.study-bar')).toMatch(/padding:[^;]*var\(--sab\)/);
     expect(rule('.study-header')).toMatch(/padding:[^;]*var\(--sat\)/);
     expect(css).toMatch(/--sab:\s*env\(safe-area-inset-bottom/);
-    expect(css).toMatch(/\.study\s*\{[^}]*100dvh/);
+    expect(css).toMatch(/\.shell\s*\{[^}]*100dvh/);
     expect(document.documentElement.style.getPropertyValue('--sab')).toBe('34px');
     style.remove();
     document.documentElement.style.removeProperty('--sab');

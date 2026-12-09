@@ -5,6 +5,9 @@ import { StateRepository } from '../data/repository';
 import { parseJokes, type Joke } from '../domain';
 import { StudySession, type Question } from '../study/session';
 import { StudyScreen } from './StudyScreen';
+import { StatsScreen } from './StatsScreen';
+import { SettingsScreen } from './SettingsScreen';
+import { TabBar, type Tab } from './TabBar';
 
 export interface AppDeps {
   repo?: StateRepository;
@@ -29,6 +32,7 @@ async function loadJokes(): Promise<Joke[]> {
 
 export function App({ repo: repoProp, questions: questionsProp, jokes: jokesProp }: AppDeps = {}) {
   const [session, setSession] = useState<StudySession | null>(null);
+  const [tab, setTab] = useState<Tab>('study');
   const [error, setError] = useState<string | null>(null);
 
   useEffect(() => {
@@ -52,7 +56,18 @@ export function App({ repo: repoProp, questions: questionsProp, jokes: jokesProp
     };
   }, []);
 
-  if (session) return <StudyScreen session={session} />;
+  if (session) {
+    return (
+      <div class="shell">
+        <div class="shell-main">
+          {tab === 'study' && <StudyScreen session={session} />}
+          {tab === 'stats' && <StatsScreen session={session} />}
+          {tab === 'settings' && <SettingsScreen />}
+        </div>
+        <TabBar tab={tab} onChange={setTab} />
+      </div>
+    );
+  }
   return (
     <main class="screen">
       <div class="logo" aria-hidden="true">{config.logoEmoji}</div>
