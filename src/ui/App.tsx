@@ -7,6 +7,7 @@ import { StudySession, type Question } from '../study/session';
 import { StudyScreen } from './StudyScreen';
 import { StatsScreen } from './StatsScreen';
 import { SettingsScreen } from './SettingsScreen';
+import { applyTheme, watchSystemTheme } from './theme';
 import { TabBar, type Tab } from './TabBar';
 
 export interface AppDeps {
@@ -46,6 +47,7 @@ export function App({ repo: repoProp, questions: questionsProp, jokes: jokesProp
           jokesProp ?? loadJokes(),
         ]);
         void requestPersistentStorage();
+        applyTheme(state.settings.theme);
         if (alive) setSession(new StudySession(questions, state, repo, undefined, undefined, jokes));
       } catch {
         if (alive) setError('No se han podido cargar las preguntas. Recarga la aplicación.');
@@ -56,13 +58,18 @@ export function App({ repo: repoProp, questions: questionsProp, jokes: jokesProp
     };
   }, []);
 
+  useEffect(() => {
+    if (!session) return;
+    return watchSystemTheme(() => session.state.settings.theme);
+  }, [session]);
+
   if (session) {
     return (
       <div class="shell">
         <div class="shell-main">
           {tab === 'study' && <StudyScreen session={session} />}
           {tab === 'stats' && <StatsScreen session={session} />}
-          {tab === 'settings' && <SettingsScreen />}
+          {tab === 'settings' && <SettingsScreen session={session} />}
         </div>
         <TabBar tab={tab} onChange={setTab} />
       </div>

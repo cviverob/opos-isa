@@ -11,7 +11,7 @@ import {
   type Random,
   type QuestionProgress,
 } from '../domain';
-import type { AppState, CurrentQuestion } from '../data/state';
+import { defaultState, type AppState, type CurrentQuestion, type Settings } from '../data/state';
 import type { StateRepository } from '../data/repository';
 
 export interface Question {
@@ -38,7 +38,7 @@ export class StudySession {
   constructor(
     readonly questions: readonly Question[],
     initial: AppState,
-    private readonly repo: Pick<StateRepository, 'saveAnswer' | 'saveCurrent' | 'saveScheduler' | 'savePendingJoke'>,
+    private readonly repo: Pick<StateRepository, 'saveAnswer' | 'saveCurrent' | 'saveScheduler' | 'savePendingJoke' | 'saveSettings' | 'resetProgress'>,
     private readonly random: Random = systemRandom,
     clock: Clock = systemClock,
     private readonly jokes: readonly Joke[] = [],
@@ -69,6 +69,20 @@ export class StudySession {
     this.state = { ...this.state, pendingJoke: null };
     void this.repo.savePendingJoke(null);
     this.next();
+  }
+
+  /** Persists new settings. Shuffle applies from the next question; the one in progress keeps its order. */
+  updateSettings(patch: Partial<Settings>): void {
+    const settings = { ...this.state.settings, ...patch };
+    this.state = { ...this.state, settings };
+    void this.repo.saveSettings(settings);
+  }
+
+  /** Clears all study progress (keeps settings) and starts over with a fresh question. */
+  async resetProgress(): Promise<void> {
+    this.state = { ...defaultState(), settings: this.state.settings };
+    await this.repo.resetProgress();
+    this.advance();
   }
 
   get cycle(): number {

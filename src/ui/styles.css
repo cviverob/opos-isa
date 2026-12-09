@@ -159,3 +159,44 @@ button { font: inherit; color: inherit; }
 }
 .stat-value { font-size: 26px; font-weight: 700; color: var(--primary); }
 .stat-label { font-size: 14px; color: var(--muted); }
+
+/* Settings */
+.setting { margin: 0 0 20px; padding: 16px; border-radius: 14px; background: var(--surface); border: 1px solid var(--border); }
+.setting h2 { margin: 0 0 10px; font-size: 17px; }
+.setting p { margin: 0 0 12px; }
+.segmented { display: flex; gap: 8px; }
+.seg {
+  flex: 1; min-height: 48px; border-radius: 12px; border: 1px solid var(--border); background: var(--bg);
+  cursor: pointer; font-size: 16px; font-weight: 600;
+}
+.seg.active { background: var(--primary); color: var(--on-primary); border-color: var(--primary); }
+.switch-row { display: flex; align-items: center; justify-content: space-between; gap: 16px; min-height: 48px; cursor: pointer; }
+.switch-row span { display: flex; flex-direction: column; gap: 4px; }
+.switch-row small { color: var(--muted); font-size: 14px; }
+.switch-row input[type='checkbox'] {
+  appearance: none; -webkit-appearance: none; flex: none; position: relative; width: 52px; height: 32px; margin: 0;
+  border-radius: 16px; background: var(--border); cursor: pointer; transition: background 0.15s;
+}
+.switch-row input[type='checkbox']::after {
+  content: ''; position: absolute; top: 3px; left: 3px; width: 26px; height: 26px; border-radius: 50%;
+  background: #fff; transition: transform 0.15s;
+}
+.switch-row input[type='checkbox']:checked { background: var(--primary); }
+.switch-row input[type='checkbox']:checked::after { transform: translateX(20px); }
+.danger, .secondary {
+  min-height: 48px; padding: 0 20px; border-radius: 12px; font-size: 16px; font-weight: 700; cursor: pointer;
+}
+.danger { border: 0; background: var(--bad); color: #fff; }
+.secondary { border: 1px solid var(--border); background: var(--bg); }
+.confirm-overlay {
+  position: fixed; inset: 0; z-index: 20; display: flex; align-items: center; justify-content: center;
+  background: rgba(0, 0, 0, 0.55);
+  padding: calc(16px + var(--sat)) calc(16px + var(--sar)) calc(16px + var(--sab)) calc(16px + var(--sal));
+}
+.confirm-dialog {
+  width: 100%; max-width: 400px; max-height: 100%; overflow-y: auto; padding: 20px; border-radius: 18px;
+  background: var(--surface); color: var(--fg); box-shadow: 0 12px 40px rgba(0, 0, 0, 0.35);
+}
+.confirm-dialog h2 { margin: 0 0 8px; font-size: 19px; }
+.confirm-actions { display: flex; gap: 12px; }
+.confirm-actions button { flex: 1; }

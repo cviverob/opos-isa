@@ -110,3 +110,9 @@ Typecheck y build limpios; tests verdes (incluida UI jsdom con safe-area inferio
 - `src/domain/stats.ts`: `computeStats(ids, progress)` (vistas, dominadas, pendientes = total − dominadas, % aciertos global redondeado o null). `src/ui/StatsScreen.tsx` añade rachas (`state.streaks`) y ciclo. Se vuelve a calcular al entrar en la pestaña.
 - `SettingsScreen.tsx` es un marcador («Próximamente»): lo implementa la tarea de Ajustes.
 - Tests: `tests/stats.test.tsx` (datos conocidos, navegación, safe-area), E2E `tests/e2e/stats.spec.ts` (capturas `test-results/stats-*.png`).
+
+## Ajustes (tarea #408)
+- `src/ui/SettingsScreen.tsx` (props `session`, `onReset?`): tema (radiogroup Sistema/Claro/Oscuro), interruptor «Mezclar opciones», «Reiniciar progreso» con `alertdialog` de confirmación (`.confirm-overlay` suma `--sat/--sab/--sal/--sar`). Los controles están en `.panel-content` (scroll) sobre la `TabBar`, que posee el inset inferior.
+- `src/ui/theme.ts`: `applyTheme(theme)` pone `data-theme` en `<html>` (sistema = sin atributo, el CSS usa `prefers-color-scheme`) y actualiza `<meta name="theme-color">` (claro = `config.themeColor`, oscuro `#0d1b1a`); `watchSystemTheme` reaplica si cambia el esquema del SO. Se aplica al cargar el estado en `App`.
+- `StudySession.updateSettings(patch)` guarda ajustes (la mezcla afecta a la siguiente pregunta; la en curso conserva su `optionOrder` guardado) y `StudySession.resetProgress()` borra progreso/rachas/ciclo/chiste pendiente conservando ajustes y elige una pregunta nueva.
+- Tests: `tests/settings.test.tsx` (tema, mezcla, OptionOrder con el banco real, reinicio, safe-area), E2E `tests/e2e/settings.spec.ts` (capturas `test-results/settings-*.png`).
