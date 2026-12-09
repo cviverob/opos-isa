@@ -10,9 +10,8 @@ export default defineConfig({
   plugins: [
     preact(),
     VitePWA({
-      registerType: 'autoUpdate',
+      registerType: 'prompt',
       injectRegister: 'auto',
-      includeAssets: ['icons/*.png'],
       manifest: {
         name: config.title,
         short_name: config.shortName,
@@ -22,6 +21,7 @@ export default defineConfig({
         orientation: 'portrait',
         theme_color: config.themeColor,
         background_color: config.backgroundColor,
+        id: './',
         start_url: './',
         scope: './',
         icons: [
@@ -34,6 +34,9 @@ export default defineConfig({
         globPatterns: ['**/*.{js,css,html,json,png,svg,ico,webmanifest}'],
         navigateFallback: 'index.html',
         cleanupOutdatedCaches: true,
+        // Sin skipWaiting/clientsClaim: la versión nueva se activa al cerrar la app, sin recargar a mitad de pregunta.
+        skipWaiting: false,
+        clientsClaim: false,
       },
     }),
   ],
