@@ -70,3 +70,8 @@ Typecheck y build limpios; tests verdes (incluida UI jsdom con safe-area inferio
 - `npm run test:e2e` construye y sirve con `vite preview` (4173); emula iPhone 13 en Chromium; capturas en `test-results/`.
 - `vite.config.ts` importa `./src/config.ts` (con extensión) para generar el manifest desde la config.
 - Los iconos actuales en `public/icons/` son marcadores de posición lisos (se sustituyen en la tarea de iconos; Pillow instalado en el venv).
+
+## Banco de preguntas (tarea #401)
+- Regenerar: `~/work/venv/bin/python -I tools/extract_questions.py [pdf] [salida]` (por defecto `~/work/opos-pdf-isa/preguntas.pdf` -> `public/questions.json`) y validar con `~/work/venv/bin/python -I tools/validate_questions.py`.
+- El extractor recorre el anexo (desde la página con «Listado de preguntas definitivo»), descarta cabeceras y pies por página, y usa una máquina de estados (id esperado consecutivo) para soportar enunciados/opciones que cruzan página y números pegados al texto (`298. Señale…`).
+- `tests/questions.test.ts` valida el JSON (300, 4 opciones distintas, ids únicos, sin texto de cabecera/pie, casos que cruzan página). Distribución de correctas: A 51, B 62, C 105, D 82.
