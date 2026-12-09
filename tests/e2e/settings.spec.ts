@@ -1,4 +1,4 @@
-import { test, expect } from '@playwright/test';
+import { test, expect } from './fixtures';
 
 test('ajustes: tema persistente, mezcla y reinicio con confirmación', async ({ page }) => {
   await page.goto('/');

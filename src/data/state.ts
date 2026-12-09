@@ -33,6 +33,8 @@ export interface AppState {
   /** Id of a joke picked and not yet dismissed (survives reloads). */
   readonly pendingJoke: number | null;
   readonly settings: Settings;
+  /** User chose "No volver a mostrar" on the install guide. */
+  readonly installGuideHidden: boolean;
 }
 
 export const defaultSettings = (): Settings => ({ theme: 'system', shuffleOptions: true });
@@ -46,6 +48,7 @@ export const defaultState = (): AppState => ({
   jokesShown: [],
   pendingJoke: null,
   settings: defaultSettings(),
+  installGuideHidden: false,
 });
 
 type Rec = Record<string, unknown>;
@@ -125,3 +128,5 @@ export function sanitizeSettings(v: unknown): Settings {
     shuffleOptions: typeof v.shuffleOptions === 'boolean' ? v.shuffleOptions : d.shuffleOptions,
   };
 }
+
+export const sanitizeInstallGuideHidden = (v: unknown): boolean => v === true;

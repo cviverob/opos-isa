@@ -1,4 +1,4 @@
-import { test, expect } from '@playwright/test';
+import { test, expect } from './fixtures';
 
 test('PWA: manifest enlazado, SW activo y app funciona sin red tras la primera carga', async ({ page, context }) => {
   await page.goto('/');

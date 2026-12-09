@@ -1,4 +1,4 @@
-import { test, expect } from '@playwright/test';
+import { test, expect } from './fixtures';
 
 test('navegación y estadísticas tras responder, con safe-area inferior', async ({ page }) => {
   await page.goto('/');

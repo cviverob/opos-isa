@@ -123,3 +123,8 @@ Typecheck y build limpios; tests verdes (incluida UI jsdom con safe-area inferio
 - SW (`registerType: 'prompt'`, Workbox generateSW): precache de todo `dist` (shell, assets, json, iconos, splash), `skipWaiting`/`clientsClaim` desactivados: una versión nueva se instala en segundo plano y se activa al cerrar la app (no recarga a mitad de pregunta). `cleanupOutdatedCaches` activo; navegación con fallback a `index.html`.
 - Tests: `tests/build.test.ts` (construye con `VITE_BASE=./` y `/opos-isa/` en tmp e inspecciona manifest, index.html, referencias, precache y registro del SW), E2E `tests/e2e/offline.spec.ts` (SW activo, recarga sin red, captura `offline-1.png`).
 - Otra oposición: cambiar config y ejecutar `tools/make_icons.py`.
+
+## Bienvenida / instalar en iPhone (tarea #414)
+- `src/ui/InstallGuide.tsx`: hoja a pantalla completa (`role=dialog`, iconos SVG propios) con aviso «sólo desde Safari», 4 pasos y botones «Entendido» (cierra; vuelve en el siguiente arranque) y «No volver a mostrar» (persiste `AppState.installGuideHidden`, clave `installGuideHidden`, `repo.saveInstallGuideHidden`; `resetProgress` NO la borra). `isStandalone()` mira `navigator.standalone` y `matchMedia('(display-mode: standalone)')`; instalada => no se muestra.
+- `App` decide al cargar; Ajustes tiene «Cómo instalar la app» (`onShowInstallGuide`) para reabrirla. El overlay suma `--sat/--sab/--sal/--sar`; el cuerpo hace scroll y los botones quedan fijos.
+- Tests: `tests/setup.ts` simula `navigator.standalone=true` por defecto (para que la hoja no tape otras pantallas); `tests/installGuide.test.tsx` lo sobrescribe. E2E: `tests/e2e/fixtures.ts` (`test` con standalone simulado; lo usan todos los specs salvo `install.spec.ts`, captura `test-results/install-1.png`).

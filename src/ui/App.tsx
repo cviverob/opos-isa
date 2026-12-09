@@ -8,6 +8,7 @@ import { StudyScreen } from './StudyScreen';
 import { StatsScreen } from './StatsScreen';
 import { SettingsScreen } from './SettingsScreen';
 import { applyTheme, watchSystemTheme } from './theme';
+import { InstallGuide, isStandalone } from './InstallGuide';
 import { TabBar, type Tab } from './TabBar';
 
 export interface AppDeps {
@@ -34,6 +35,8 @@ async function loadJokes(): Promise<Joke[]> {
 export function App({ repo: repoProp, questions: questionsProp, jokes: jokesProp }: AppDeps = {}) {
   const [session, setSession] = useState<StudySession | null>(null);
   const [tab, setTab] = useState<Tab>('study');
+  const [repo, setRepo] = useState<StateRepository | null>(null);
+  const [guide, setGuide] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
   useEffect(() => {
@@ -47,6 +50,10 @@ export function App({ repo: repoProp, questions: questionsProp, jokes: jokesProp
           jokesProp ?? loadJokes(),
         ]);
         void requestPersistentStorage();
+        if (alive) {
+          setRepo(repo);
+          setGuide(!state.installGuideHidden && !isStandalone());
+        }
         applyTheme(state.settings.theme);
         if (alive) setSession(new StudySession(questions, state, repo, undefined, undefined, jokes));
       } catch {
@@ -69,9 +76,18 @@ export function App({ repo: repoProp, questions: questionsProp, jokes: jokesProp
         <div class="shell-main">
           {tab === 'study' && <StudyScreen session={session} />}
           {tab === 'stats' && <StatsScreen session={session} />}
-          {tab === 'settings' && <SettingsScreen session={session} />}
+          {tab === 'settings' && <SettingsScreen session={session} onShowInstallGuide={() => setGuide(true)} />}
         </div>
         <TabBar tab={tab} onChange={setTab} />
+        {guide && (
+          <InstallGuide
+            onClose={() => setGuide(false)}
+            onNeverShow={() => {
+              void repo?.saveInstallGuideHidden(true);
+              setGuide(false);
+            }}
+          />
+        )}
       </div>
     );
   }

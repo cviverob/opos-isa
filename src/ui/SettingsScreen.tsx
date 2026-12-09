@@ -5,7 +5,7 @@ import { THEME_LABELS, applyTheme } from './theme';
 
 const THEMES: ThemeSetting[] = ['system', 'light', 'dark'];
 
-export function SettingsScreen({ session, onReset }: { session: StudySession; onReset?: () => void }) {
+export function SettingsScreen({ session, onReset, onShowInstallGuide }: { session: StudySession; onReset?: () => void; onShowInstallGuide?: () => void }) {
   const [settings, setSettings] = useState(session.state.settings);
   const [confirming, setConfirming] = useState(false);
   const [done, setDone] = useState(false);
@@ -60,6 +60,14 @@ export function SettingsScreen({ session, onReset }: { session: StudySession; on
               onChange={(e) => update({ shuffleOptions: (e.currentTarget as HTMLInputElement).checked })}
             />
           </label>
+        </section>
+
+        <section class="setting">
+          <h2>Instalación</h2>
+          <p>Cómo añadir la app a la pantalla de inicio del iPhone.</p>
+          <button type="button" class="secondary" data-testid="install-guide-button" onClick={onShowInstallGuide}>
+            Cómo instalar la app
+          </button>
         </section>
 
         <section class="setting">

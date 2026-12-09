@@ -4,6 +4,7 @@ import {
   SCHEMA_VERSION,
   defaultState,
   sanitizeCurrent,
+  sanitizeInstallGuideHidden,
   sanitizeJokesShown,
   sanitizePendingJoke,
   sanitizeProgress,
@@ -25,6 +26,7 @@ const K = {
   jokes: 'jokesShown',
   pendingJoke: 'pendingJoke',
   settings: 'settings',
+  installGuide: 'installGuideHidden',
 } as const;
 
 /** Migrations: key = version being migrated FROM; each receives the store and upgrades in place. */
@@ -52,7 +54,7 @@ export class StateRepository {
   /** Loads everything (running migrations first). Never throws; falls back to defaults. */
   async load(): Promise<AppState> {
     await this.migrate();
-    const [progress, scheduler, current, streaks, jokes, pending, settings] = await Promise.all([
+    const [progress, scheduler, current, streaks, jokes, pending, settings, installGuide] = await Promise.all([
       safeGet(this.store, K.progress),
       safeGet(this.store, K.scheduler),
       safeGet(this.store, K.current),
@@ -60,6 +62,7 @@ export class StateRepository {
       safeGet(this.store, K.jokes),
       safeGet(this.store, K.pendingJoke),
       safeGet(this.store, K.settings),
+      safeGet(this.store, K.installGuide),
     ]);
     const state: AppState = {
       ...defaultState(),
@@ -70,6 +73,7 @@ export class StateRepository {
       jokesShown: sanitizeJokesShown(jokes),
       pendingJoke: sanitizePendingJoke(pending),
       settings: sanitizeSettings(settings),
+      installGuideHidden: sanitizeInstallGuideHidden(installGuide),
     };
     this.progressCache = { ...state.progress };
     return state;
@@ -114,6 +118,11 @@ export class StateRepository {
 
   saveJokesShown(ids: readonly number[]): Promise<void> {
     return this.put(K.jokes, ids);
+  }
+
+  /** Persists whether the install guide must stay hidden at startup. */
+  saveInstallGuideHidden(hidden: boolean): Promise<void> {
+    return this.put(K.installGuide, hidden);
   }
 
   /** Stores (or clears with null) the joke waiting to be dismissed. */

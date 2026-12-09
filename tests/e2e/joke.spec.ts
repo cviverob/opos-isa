@@ -1,4 +1,4 @@
-import { test, expect } from '@playwright/test';
+import { test, expect } from './fixtures';
 
 test('chiste a los 5 aciertos: diálogo, recarga pendiente, cierre y safe-area', async ({ page }) => {
   await page.goto('/');
