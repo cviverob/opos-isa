@@ -152,3 +152,9 @@ Typecheck y build limpios; tests verdes (incluida UI jsdom con safe-area inferio
 - Táctil: `touch-action: manipulation`, `user-select:none` y `-webkit-touch-callout:none` en botones/UI (el texto de preguntas y chistes sigue siendo seleccionable), inputs 16 px, viewport `maximum-scale=1`.
 - Rendimiento: JS 41 kB (15 kB gzip), CSS 2,9 kB gzip, sin dependencias extra.
 - Tests: `tests/errors.test.tsx`, E2E `tests/e2e/errors.spec.ts` (capturas `test-results/error-*.png`).
+
+## Revisión final (tarea #413)
+- Batería verde: typecheck, build (PWA precache 30 entradas), `npm test` (128 tests, 15 ficheros) y `npm run test:e2e` (15 tests Chromium 390x844).
+- Truco: el logo es `div aria-hidden` sin role/tabindex/cursor; sólo añade `.hint` (borde discontinuo) a la correcta tras 3 toques.
+- Comodines: `tests/wildcards.test.ts` comprueba con el banco real (ids 85, 99, 119, 142) que «Todas/Ninguna…» quedan siempre al final al mezclar.
+- Los 16 requisitos de este fichero están cubiertos por los tests/E2E anteriores; sin pendientes conocidos. `.cacharrin/project.json` correcto (build + preview en `$PORT`).
