@@ -5,3 +5,4 @@ export * from "./questionProgress";
 export * from "./schedulerState";
 export * from "./scheduler";
 export * from "./tripleTap";
+export * from "./jokes";
