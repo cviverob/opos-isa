@@ -2,10 +2,12 @@ import {
   SpacedRepetitionScheduler,
   advanceJokeStreak,
   newProgress,
+  pickJoke,
   optionOrderFor,
   systemClock,
   systemRandom,
   type Clock,
+  type Joke,
   type Random,
   type QuestionProgress,
 } from '../domain';
@@ -21,7 +23,7 @@ export interface Question {
 
 export interface AnswerOutcome {
   readonly correct: boolean;
-  /** True when a joke should be shown now (every 5 correct in a row). */
+  /** True when a joke dialog must be shown now (every 5 correct in a row and the bank is not empty). */
   readonly jokeDue: boolean;
   readonly cycleCompleted: boolean;
 }
@@ -36,9 +38,10 @@ export class StudySession {
   constructor(
     readonly questions: readonly Question[],
     initial: AppState,
-    private readonly repo: Pick<StateRepository, 'saveAnswer' | 'saveCurrent' | 'saveScheduler'>,
+    private readonly repo: Pick<StateRepository, 'saveAnswer' | 'saveCurrent' | 'saveScheduler' | 'savePendingJoke'>,
     private readonly random: Random = systemRandom,
     clock: Clock = systemClock,
+    private readonly jokes: readonly Joke[] = [],
   ) {
     this.state = initial;
     this.scheduler = new SpacedRepetitionScheduler(clock);
@@ -47,6 +50,25 @@ export class StudySession {
     // Drop a stale in-progress question (bank changed) and make sure one exists.
     if (!initial.current || !this.byId.has(initial.current.questionId)) this.state = { ...initial, current: null };
     if (!this.state.current) this.advance();
+    // A pending joke whose id left the bank cannot be shown: drop it.
+    if (initial.pendingJoke !== null && !this.pendingJoke) {
+      this.state = { ...this.state, pendingJoke: null };
+      void this.repo.savePendingJoke(null);
+    }
+  }
+
+  /** Joke waiting to be dismissed (picked at the 5th correct answer; restored after a reload). */
+  get pendingJoke(): Joke | null {
+    const id = this.state.pendingJoke;
+    return id === null ? null : (this.jokes.find((j) => j.id === id) ?? null);
+  }
+
+  /** Closes the joke dialog and continues with the next question. */
+  dismissJoke(): void {
+    if (this.state.pendingJoke === null) return;
+    this.state = { ...this.state, pendingJoke: null };
+    void this.repo.savePendingJoke(null);
+    this.next();
   }
 
   get cycle(): number {
@@ -107,15 +129,28 @@ export class StudySession {
       best: Math.max(current0.best, streak),
       jokeStreak: joke.jokeStreak,
     };
+    let jokesShown = this.state.jokesShown;
+    let pendingJoke = this.state.pendingJoke;
+    let jokeDue = false;
+    if (joke.jokeDue) {
+      const pick = pickJoke(this.jokes, jokesShown, this.random);
+      if (pick) {
+        jokeDue = true;
+        jokesShown = pick.shown;
+        pendingJoke = pick.joke.id;
+      }
+    }
     this.state = {
       ...this.state,
+      jokesShown,
+      pendingJoke,
       progress: { ...this.state.progress, [q.id]: res.progress },
       scheduler: res.state,
       streaks,
       current,
     };
-    void this.repo.saveAnswer({ progress: res.progress, scheduler: res.state, streaks, current });
-    return { correct, jokeDue: joke.jokeDue, cycleCompleted: res.cycleCompleted };
+    void this.repo.saveAnswer({ progress: res.progress, scheduler: res.state, streaks, current, jokesShown, pendingJoke });
+    return { correct, jokeDue, cycleCompleted: res.cycleCompleted };
   }
 
   /** Moves to the next question (only after answering). */

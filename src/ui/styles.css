@@ -105,3 +105,23 @@ button { font: inherit; color: inherit; }
   background: var(--primary); color: var(--on-primary); font-size: 17px; font-weight: 700;
 }
 .next-btn:disabled { opacity: 0.45; cursor: default; }
+
+/* Joke dialog: overlay respects all insets; body scrolls; action bar adds the bottom inset. */
+.joke-overlay {
+  position: fixed; inset: 0; z-index: 10; display: flex; align-items: center; justify-content: center;
+  background: rgba(0, 0, 0, 0.55);
+  padding: calc(16px + var(--sat)) calc(16px + var(--sar)) calc(16px + var(--sab)) calc(16px + var(--sal));
+}
+.joke-dialog {
+  width: 100%; max-width: 440px; max-height: 100%; display: flex; flex-direction: column;
+  background: var(--surface); color: var(--fg); border-radius: 20px; overflow: hidden;
+  box-shadow: 0 12px 40px rgba(0, 0, 0, 0.35);
+}
+.joke-body { flex: 1 1 auto; min-height: 0; overflow-y: auto; -webkit-overflow-scrolling: touch; padding: 20px 20px 8px; text-align: center; }
+.joke-art {
+  font-size: 96px; line-height: 1; height: 150px; border-radius: 16px; margin: 0 auto 16px;
+  display: flex; align-items: center; justify-content: center;
+}
+.joke-title { font-size: 18px; margin: 0 0 8px; }
+.joke-text { font-size: 18px; line-height: 1.5; color: var(--fg); margin: 0 0 8px; text-align: left; overflow-wrap: anywhere; }
+.joke-actions { flex: none; padding: 12px 20px 20px; }

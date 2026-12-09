@@ -5,6 +5,7 @@ import {
   defaultState,
   sanitizeCurrent,
   sanitizeJokesShown,
+  sanitizePendingJoke,
   sanitizeProgress,
   sanitizeScheduler,
   sanitizeSettings,
@@ -22,6 +23,7 @@ const K = {
   current: 'current',
   streaks: 'streaks',
   jokes: 'jokesShown',
+  pendingJoke: 'pendingJoke',
   settings: 'settings',
 } as const;
 
@@ -50,12 +52,13 @@ export class StateRepository {
   /** Loads everything (running migrations first). Never throws; falls back to defaults. */
   async load(): Promise<AppState> {
     await this.migrate();
-    const [progress, scheduler, current, streaks, jokes, settings] = await Promise.all([
+    const [progress, scheduler, current, streaks, jokes, pending, settings] = await Promise.all([
       safeGet(this.store, K.progress),
       safeGet(this.store, K.scheduler),
       safeGet(this.store, K.current),
       safeGet(this.store, K.streaks),
       safeGet(this.store, K.jokes),
+      safeGet(this.store, K.pendingJoke),
       safeGet(this.store, K.settings),
     ]);
     const state: AppState = {
@@ -65,6 +68,7 @@ export class StateRepository {
       current: sanitizeCurrent(current),
       streaks: sanitizeStreaks(streaks),
       jokesShown: sanitizeJokesShown(jokes),
+      pendingJoke: sanitizePendingJoke(pending),
       settings: sanitizeSettings(settings),
     };
     this.progressCache = { ...state.progress };
@@ -112,6 +116,11 @@ export class StateRepository {
     return this.put(K.jokes, ids);
   }
 
+  /** Stores (or clears with null) the joke waiting to be dismissed. */
+  savePendingJoke(id: number | null): Promise<void> {
+    return id === null ? this.enqueue(() => this.store.remove(K.pendingJoke)) : this.put(K.pendingJoke, id);
+  }
+
   /** Stores (or clears with null) the question in progress, including its given answer. */
   saveCurrent(c: CurrentQuestion | null): Promise<void> {
     return c === null ? this.enqueue(() => this.store.remove(K.current)) : this.put(K.current, c);
@@ -130,6 +139,7 @@ export class StateRepository {
     streaks: Streaks;
     current: CurrentQuestion | null;
     jokesShown?: readonly number[];
+    pendingJoke?: number | null;
   }): Promise<void> {
     const writes = [
       this.saveProgress(parts.progress),
@@ -138,6 +148,7 @@ export class StateRepository {
       this.saveCurrent(parts.current),
     ];
     if (parts.jokesShown) writes.push(this.saveJokesShown(parts.jokesShown));
+    if (parts.pendingJoke !== undefined) writes.push(this.savePendingJoke(parts.pendingJoke));
     return Promise.all(writes).then(() => undefined);
   }
 
@@ -145,7 +156,7 @@ export class StateRepository {
   resetProgress(): Promise<void> {
     this.progressCache = {};
     return this.enqueue(async () => {
-      for (const k of [K.progress, K.scheduler, K.current, K.streaks, K.jokes]) await this.store.remove(k);
+      for (const k of [K.progress, K.scheduler, K.current, K.streaks, K.jokes, K.pendingJoke]) await this.store.remove(k);
     });
   }
 

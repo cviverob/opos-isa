@@ -2,12 +2,14 @@ import { useEffect, useState } from 'preact/hooks';
 import { config } from '../config';
 import { openStore, requestPersistentStorage } from '../data/kv';
 import { StateRepository } from '../data/repository';
+import { parseJokes, type Joke } from '../domain';
 import { StudySession, type Question } from '../study/session';
 import { StudyScreen } from './StudyScreen';
 
 export interface AppDeps {
   repo?: StateRepository;
   questions?: readonly Question[];
+  jokes?: readonly Joke[];
 }
 
 async function loadQuestions(): Promise<Question[]> {
@@ -16,7 +18,16 @@ async function loadQuestions(): Promise<Question[]> {
   return (await res.json()) as Question[];
 }
 
-export function App({ repo: repoProp, questions: questionsProp }: AppDeps = {}) {
+async function loadJokes(): Promise<Joke[]> {
+  try {
+    const res = await fetch(config.jokesUrl);
+    return res.ok ? parseJokes(await res.json()) : [];
+  } catch {
+    return []; // jokes are optional: studying must work without them
+  }
+}
+
+export function App({ repo: repoProp, questions: questionsProp, jokes: jokesProp }: AppDeps = {}) {
   const [session, setSession] = useState<StudySession | null>(null);
   const [error, setError] = useState<string | null>(null);
 
@@ -25,9 +36,13 @@ export function App({ repo: repoProp, questions: questionsProp }: AppDeps = {}) 
     (async () => {
       try {
         const repo = repoProp ?? new StateRepository(await openStore(config.storageId));
-        const [state, questions] = await Promise.all([repo.load(), questionsProp ?? loadQuestions()]);
+        const [state, questions, jokes] = await Promise.all([
+          repo.load(),
+          questionsProp ?? loadQuestions(),
+          jokesProp ?? loadJokes(),
+        ]);
         void requestPersistentStorage();
-        if (alive) setSession(new StudySession(questions, state, repo));
+        if (alive) setSession(new StudySession(questions, state, repo, undefined, undefined, jokes));
       } catch {
         if (alive) setError('No se han podido cargar las preguntas. Recarga la aplicación.');
       }

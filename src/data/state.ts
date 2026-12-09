@@ -30,6 +30,8 @@ export interface AppState {
   readonly current: CurrentQuestion | null;
   readonly streaks: Streaks;
   readonly jokesShown: readonly number[];
+  /** Id of a joke picked and not yet dismissed (survives reloads). */
+  readonly pendingJoke: number | null;
   readonly settings: Settings;
 }
 
@@ -42,6 +44,7 @@ export const defaultState = (): AppState => ({
   current: null,
   streaks: defaultStreaks(),
   jokesShown: [],
+  pendingJoke: null,
   settings: defaultSettings(),
 });
 
@@ -111,6 +114,8 @@ export function sanitizeStreaks(v: unknown): Streaks {
 }
 
 export const sanitizeJokesShown = (v: unknown): number[] => uniqueInts(v, 0);
+
+export const sanitizePendingJoke = (v: unknown): number | null => (isInt(v, 0) ? v : null);
 
 export function sanitizeSettings(v: unknown): Settings {
   const d = defaultSettings();

@@ -98,3 +98,9 @@ Typecheck y build limpios; tests verdes (incluida UI jsdom con safe-area inferio
 - Truco: 3 toques al logo (`TripleTapDetector`) añade la clase `.hint` (borde discontinuo) a la correcta; el logo no cambia (div sin role/tabindex).
 - Safe-area: variables `--sat/--sab/--sal/--sar` (`env(safe-area-inset-*)`) en `:root`; layout `100dvh` header / contenido con scroll / barra inferior (hermana, no solapa). Los tests sobrescriben `--sab`.
 - Tests: `tests/study.test.tsx`, `tests/shuffle.test.ts`, E2E `tests/e2e/smoke.spec.ts` (capturas en `test-results/study-*.png`). El Chromium headless no tiene fuente emoji (el logo sale como cuadrado en capturas; en iPhone sí se ve).
+
+## Diálogo de chiste (tarea #406)
+- `AppState.pendingJoke` (id | null, clave `pendingJoke`, saneada en `sanitizePendingJoke`; `repo.savePendingJoke`, y `saveAnswer({pendingJoke, jokesShown})`). `StudySession` recibe `jokes` (6.º parámetro) y al 5.º acierto seguido elige con `pickJoke`, guarda `jokesShown` + `pendingJoke` en la misma escritura que la respuesta; `jokeDue` sólo es true si hay chiste (banco vacío => sin diálogo). `session.pendingJoke` / `session.dismissJoke()` (limpia y pasa a la siguiente pregunta). Un id pendiente que ya no está en el banco se descarta.
+- `src/ui/JokeDialog.tsx`: modal (`role=dialog`, `aria-modal`, Escape cierra) con ilustración emoji grande sobre degradado `colors`, texto con scroll (`.joke-body`) y barra de acción separada (`.joke-actions`, botón «Continuar» ≥44 px). El overlay suma `--sat/--sab/--sal/--sar`. Recargar con el diálogo abierto lo restaura sin elegir otro chiste.
+- `App` carga `jokes.json` (`config.jokesUrl`; fallo => sin chistes, prop `jokes` inyectable en tests).
+- Tests: `tests/jokeDialog.test.tsx` (5.º acierto, fallo, cierre, sin repetición, recarga, safe-area), E2E `tests/e2e/joke.spec.ts` (captura `test-results/joke-1-dialog.png`).

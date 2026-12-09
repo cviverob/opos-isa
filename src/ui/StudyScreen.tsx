@@ -1,17 +1,16 @@
 import { useMemo, useRef, useState } from 'preact/hooks';
 import { TripleTapDetector } from '../domain';
 import { config } from '../config';
+import { JokeDialog } from './JokeDialog';
 import type { StudySession, AnswerOutcome } from '../study/session';
 
 const LETTERS = ['A', 'B', 'C', 'D'];
 
 interface Props {
   session: StudySession;
-  /** Called when 5 correct answers in a row were reached (joke dialog is wired elsewhere). */
-  onJokeDue?: () => void;
 }
 
-export function StudyScreen({ session, onJokeDue }: Props) {
+export function StudyScreen({ session }: Props) {
   const [, setTick] = useState(0);
   const rerender = () => setTick((t) => t + 1);
   const [outcome, setOutcome] = useState<AnswerOutcome | null>(null);
@@ -39,7 +38,6 @@ export function StudyScreen({ session, onJokeDue }: Props) {
     if (!res) return;
     setHint(false);
     setOutcome(res);
-    if (res.jokeDue) onJokeDue?.();
     rerender();
   };
 
@@ -50,6 +48,14 @@ export function StudyScreen({ session, onJokeDue }: Props) {
     rerender();
   };
 
+  const closeJoke = () => {
+    session.dismissJoke();
+    setOutcome(null);
+    setHint(false);
+    rerender();
+  };
+
+  const joke = session.pendingJoke;
   const nextCycle = session.cycle;
   return (
     <div class="study">
@@ -117,6 +123,7 @@ export function StudyScreen({ session, onJokeDue }: Props) {
           Siguiente
         </button>
       </footer>
+      {joke && <JokeDialog key={joke.id} joke={joke} onClose={closeJoke} />}
     </div>
   );
 }
